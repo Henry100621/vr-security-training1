@@ -4,3 +4,6 @@ Thumbs.db
 *.log
 .env
 .env.*
+
+# 临时截图（调试用，不入库）
+_shot*.png
