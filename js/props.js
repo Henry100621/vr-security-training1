@@ -343,5 +343,117 @@
     return g;   /* 贴墙的，不进碰撞体 */
   };
 
+  /* ================================================================
+     地面指引 —— 画在地板上的"出口"箭头和路线
+     玩家最容易走丢的就是"出口到底在哪儿"，所以地面上一路都有提示
+     ================================================================ */
+
+  /* 画一个大箭头（画布里朝上 = 世界里的 -Z 方向） */
+  function drawArrow(g, W, H, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    var cx = W / 2;
+    g.moveTo(cx, H * 0.08);
+    g.lineTo(cx + W * 0.30, H * 0.46);
+    g.lineTo(cx + W * 0.15, H * 0.46);
+    g.lineTo(cx + W * 0.15, H * 0.92);
+    g.lineTo(cx - W * 0.15, H * 0.92);
+    g.lineTo(cx - W * 0.15, H * 0.46);
+    g.lineTo(cx - W * 0.30, H * 0.46);
+    g.closePath();
+    g.fill();
+  }
+
+  /* 直接画一块地面贴图（场景里要用自定义图案时走这里） */
+  P.floorDecal = function (ctx, draw, w, d, x, z, ry, y) {
+    return ctx.floorDecal(draw, w, d, x, z, ry, y);
+  };
+
+  /* 地面箭头：dirX/dirZ 指向它要指引的方向 */
+  P.floorArrow = function (ctx, x, z, dirX, dirZ, opts) {    opts = opts || {};
+    var ang = Math.atan2(-dirX, -dirZ);
+    var size = opts.size || 1.7;
+    return ctx.floorDecal(function (g, W, H) {
+      g.clearRect(0, 0, W, H);
+      drawArrow(g, W, H, opts.color || 'rgba(38,150,92,0.90)');
+    }, size, size, x, z, ang, opts.y);
+  };
+
+  /* 地面文字牌：写着"出口 EXIT"，底下带个箭头 */
+  P.floorExit = function (ctx, x, z, dirX, dirZ, opts) {
+    opts = opts || {};
+    var ang = Math.atan2(-dirX, -dirZ);
+    var w = opts.w || 3.2, d = opts.d || 3.2;
+    var label = opts.label || '出口';
+    var sub = opts.sub || 'EXIT';
+    return ctx.floorDecal(function (g, W, H) {
+      g.clearRect(0, 0, W, H);
+      /* 底板 */
+      g.fillStyle = opts.bg || 'rgba(30,120,74,0.88)';
+      roundRect(g, W * 0.05, H * 0.30, W * 0.90, H * 0.62, 26);
+      g.fill();
+      /* 文字 */
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 118px "Microsoft YaHei","PingFang SC",sans-serif';
+      g.fillText(label, W / 2, H * 0.50);
+      g.font = 'bold 62px Arial,sans-serif';
+      g.fillText(sub, W / 2, H * 0.72);
+      /* 箭头指向前方 */
+      g.save();
+      g.translate(W * 0.5, H * 0.245);
+      g.scale(0.42, 0.42);
+      g.translate(-W / 2, -H / 2);
+      drawArrow(g, W, H, '#ffffff');
+      g.restore();
+    }, w, d, x, z, ang, opts.y);
+  };
+
+  /* 地面路线条：两点之间铺一条实心色带 */
+  P.floorLine = function (ctx, x1, z1, x2, z2, w, m, y) {
+    var dx = x2 - x1, dz = z2 - z1;
+    var len = Math.hypot(dx, dz);
+    if (len < 0.05) return null;
+    var yy = (y === undefined ? 0.115 : y);
+    var g = ctx.group((x1 + x2) / 2, yy, (z1 + z2) / 2, Math.atan2(dx, dz));
+    ctx.part(g, w, 0.016, len, m, 0, 0, 0);
+    return g;
+  };
+
+  /* 整条指引路线：沿线铺色带 + 撒箭头 */
+  P.exitRoute = function (ctx, pts, opts) {
+    opts = opts || {};
+    var m = opts.mat || ctx.M.signGreen;
+    var w = opts.width || 0.30;
+    var arrowEvery = opts.arrowEvery || 3.0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      P.floorLine(ctx, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w, m, opts.y);
+    }
+    /* 沿路线撒箭头 */
+    for (var s = 0; s < pts.length - 1; s++) {
+      var ax = pts[s][0], az = pts[s][1];
+      var bx = pts[s + 1][0], bz = pts[s + 1][1];
+      var dx = bx - ax, dz = bz - az;
+      var len = Math.hypot(dx, dz);
+      var ux = dx / len, uz = dz / len;
+      var t = arrowEvery * 0.5;
+      while (t < len - 0.4) {
+        P.floorArrow(ctx, ax + ux * t, az + uz * t, ux, uz, opts);
+        t += arrowEvery;
+      }
+    }
+  };
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
   VR.props = P;
 })(window.VR = window.VR || {});

@@ -157,9 +157,12 @@
     var o = new T.Mesh(new T.SphereGeometry(r, seg || 18, seg || 14), m);
     o.position.set(x, y, z); scene.add(o); return o;
   }
-  function hotspot(x, z, r) {
+  /* 地面上的可交互提示圈。y 要高于当地面（马路 0.05 / 人行道 0.09），否则会被埋掉 */
+  function hotspot(x, z, r, y) {
     var o = new T.Mesh(new T.RingGeometry(r, r + 0.14, 56), M.hot);
-    o.rotation.x = -Math.PI / 2; o.position.set(x, 0.015, z); scene.add(o); return o;
+    o.rotation.x = -Math.PI / 2;
+    o.position.set(x, (y === undefined ? 0.02 : y), z);
+    scene.add(o); return o;
   }
   /* 成组摆放：把局部坐标的部件挂到一个 Group 上 */
   function group(x, y, z, ry) {
@@ -187,6 +190,44 @@
     g.updateMatrixWorld(true);
     blockers.push(new T.Box3().setFromObject(g));
     return g;
+  }
+  /* 只挡人、不画东西 —— 用在"门里是外面的街景，但人走不出去"这种地方 */
+  function invisibleBlocker(w, h, d, x, y, z) {
+    var o = new T.Mesh(new T.BoxGeometry(w, h, d), M.dark);
+    o.position.set(x, y, z);
+    o.visible = false;
+    scene.add(o);
+    o.updateMatrixWorld(true);
+    blockers.push(new T.Box3().setFromObject(o));
+    return o;
+  }
+
+  /* ================================================================
+     贴图平面 —— 用 canvas 画出来再贴上去
+     地面上的"出口指引"、墙上的指示牌，都是这样画的
+     flat = true 时平铺在地面上，否则竖着挂
+     ================================================================ */
+  function decal(draw, w, h, x, y, z, ry, flat) {
+    var c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    var g2 = c.getContext('2d');
+    draw(g2, 512, 512);
+    var tex = new T.CanvasTexture(c);
+    var mm = new T.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, side: T.DoubleSide
+    });
+    var mesh = new T.Mesh(new T.PlaneGeometry(w, h), mm);
+    var grp = new T.Group();
+    grp.position.set(x, y, z);
+    if (ry) grp.rotation.y = ry;
+    grp.add(mesh);
+    if (flat) mesh.rotation.x = -Math.PI / 2;
+    scene.add(grp);
+    return grp;
+  }
+  /* 平铺在地面上的一小块贴图。y 默认高于街面，免得被马路和人行道盖住 */
+  function floorDecal(draw, w, d, x, z, ry, y) {
+    return decal(draw, w, d, x, (y === undefined ? 0.12 : y), z, ry, true);
   }
 
   /* ================================================================
@@ -952,6 +993,8 @@
     mat: mat,
     makeNpc: makeNpc,
     box: box, solid: solid, cyl: cyl, sphere: sphere, hotspot: hotspot,
+    invisibleBlocker: invisibleBlocker,
+    decal: decal, floorDecal: floorDecal,
     group: group, part: part, partCyl: partCyl, partSph: partSph,
     blockGroup: blockGroup,
     interact: registerInteract,

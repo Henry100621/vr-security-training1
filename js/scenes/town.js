@@ -57,7 +57,7 @@
       ctx.part(toBlock, 1.1, 0.13, 0.03, M.paper, -0.06, 2.0, 0.06);
       ctx.part(toBlock, 0.8, 0.11, 0.03, M.paper, -0.16, 1.80, 0.06);
       ctx.blockGroup(toBlock);
-      ctx.hotspot(0, 17.8, 0.6);
+      ctx.hotspot(0, 17.8, 0.6, 0.13);
       ctx.interact('toBlock', toBlock, new ctx.T.Vector3(0, 1.95, 0.08), function () {
         VR.engine.loadScene('block', { spawn: { x: 0, z: -23.5, yaw: Math.PI } });
       });
@@ -202,7 +202,7 @@
       ctx.part(outSign, 0.16, 2.2, 0.16, M.metal, 0, 1.1, 0);
       ctx.part(outSign, 2.2, 0.6, 0.1, M.signGreen, 0, 2.3, 0);
       ctx.part(outSign, 1.6, 0.12, 0.03, M.paper, -0.1, 2.34, 0.06);
-      ctx.hotspot(0, -30.5, 0.6);
+      ctx.hotspot(0, -30.5, 0.6, 0.13);
       ctx.interact('townExit', outSign, new ctx.T.Vector3(0, 2.3, 0.1), function () {
         VR.engine.loadScene('outskirts');
       });
@@ -303,8 +303,37 @@
       ctx.part(boardG, 1.8, 1.1, 0.03, M.paper, 0, 1.7, 0.05);
       ctx.part(boardG, 1.2, 0.20, 0.02, M.navy, -0.2, 2.05, 0.08);
       ctx.part(boardG, 0.65, 0.45, 0.02, M.led, 0.42, 1.52, 0.08);
-      ctx.hotspot(-8.6, 5.6, 0.5);
+      ctx.hotspot(-8.6, 5.6, 0.5, 0.13);
       ctx.interact('communityTip', boardG, new ctx.T.Vector3(0, 1.7, 0.10));
+
+      /* ============================================================
+         地面指引 —— 沿主街指到两端
+         ============================================================ */
+      /* 往南：出镇 */
+      P.exitRoute(ctx, [[0, 14.0], [0, -4.0], [0, -22.0], [0, -28.0]], {
+        mat: M.signGreen, width: 0.30, arrowEvery: 4.5, size: 1.8
+      });
+      P.floorExit(ctx, 0, -29.2, 0, -1, { w: 2.8, d: 2.8, label: '出口', sub: 'EXIT' });
+      /* 往北：回站前街区 */
+      P.floorArrow(ctx, 1.6, 16.4, 0.3, 1.0, { size: 1.5 });
+      P.floorDecal(ctx, function (g, W, H) {
+        g.clearRect(0, 0, W, H);
+        g.fillStyle = 'rgba(30,120,74,0.88)';
+        g.beginPath();
+        g.moveTo(W * 0.10, H * 0.34);
+        g.lineTo(W * 0.90, H * 0.34);
+        g.lineTo(W * 0.90, H * 0.92);
+        g.lineTo(W * 0.10, H * 0.92);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = 'bold 108px "Microsoft YaHei","PingFang SC",sans-serif';
+        g.fillText('站前街区', W * 0.5, H * 0.50);
+        g.font = 'bold 48px Arial,sans-serif';
+        g.fillText('STATION', W * 0.5, H * 0.75);
+      }, 2.8, 2.8, 1.6, 17.6, Math.PI);
 
       /* 边界 */
       ctx.setBounds({ minX: -26.0, maxX: 26.0, minZ: -32.0, maxZ: 28.0 });

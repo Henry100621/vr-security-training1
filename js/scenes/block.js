@@ -168,7 +168,7 @@
       ctx.part(bus, 2.4, 0.09, 0.15, M.wood, 0, 0.58, -1.0);
       ctx.part(bus, 2.4, 0.09, 0.15, M.wood, 0, 0.58, 1.0);
       ctx.blockGroup(bus);
-      ctx.hotspot(11.0, 6.6, 0.6);
+      ctx.hotspot(11.0, 6.6, 0.6, 0.13);
       ctx.interact('busStop', bus, new T.Vector3(0, 2.30, -1.42), function () {
         VR.engine.showTip('busStop');
       });
@@ -178,7 +178,7 @@
       ctx.box(0.14, 0.02, 2.6, M.paper, -13.5, 0.04, 5.2);
       ctx.box(0.14, 0.02, 2.6, M.paper, -7.5, 0.04, 5.2);
       P.car(ctx, { x: -10.5, z: 5.2, ry: 0, body: M.caution });
-      ctx.hotspot(-13.2, 5.2, 0.6);
+      ctx.hotspot(-13.2, 5.2, 0.6, 0.13);
       var taxiSign = ctx.group(-13.2, 0, 5.2, 0);
       ctx.part(taxiSign, 0.14, 2.4, 0.14, M.metal, 0, 1.2, 0);
       ctx.part(taxiSign, 1.1, 0.45, 0.10, M.caution, 0, 2.5, 0);
@@ -199,7 +199,7 @@
       ctx.part(notice, 1.3, 0.20, 0.02, M.navy, -0.2, 2.08, 0.085);
       ctx.part(notice, 0.65, 0.45, 0.02, M.led, 0.45, 1.52, 0.085);
       ctx.blockGroup(notice);
-      ctx.hotspot(-5.0, 4.3, 0.5);
+      ctx.hotspot(-5.0, 4.3, 0.5, 0.13);
       ctx.interact('blockNotice', notice, new T.Vector3(0, 1.7, 0.09), function () {
         VR.engine.showTip('blockNotice');
       });
@@ -281,7 +281,7 @@
       ctx.part(toStation, 1.0, 0.5, 0.10, M.signGreen, 0, 1.62, 0);
       ctx.part(toStation, 0.68, 0.11, 0.03, M.paper, -0.05, 1.66, 0.06);
       ctx.blockGroup(toStation);
-      ctx.hotspot(3.0, 10.0, 0.55);
+      ctx.hotspot(3.0, 10.0, 0.55, 0.13);
       ctx.interact('blockToStation', toStation, new T.Vector3(0, 1.62, 0.08), function () {
         VR.engine.loadScene('station');
       });
@@ -293,14 +293,14 @@
       ctx.part(toTown, 0.9, 0.12, 0.03, M.paper, -0.06, 1.76, 0.06);
       ctx.part(toTown, 0.6, 0.10, 0.03, M.paper, -0.14, 1.58, 0.06);
       ctx.blockGroup(toTown);
-      ctx.hotspot(0, -21.6, 0.6);
+      ctx.hotspot(0, -21.6, 0.6, 0.13);
       ctx.interact('blockToTown', toTown, new T.Vector3(0, 1.72, 0.08), function () {
         VR.engine.loadScene('town', { spawn: { x: 0, z: 20.0, yaw: 0 } });
       });
 
       /* 报刊亭 */
       var kiosk = P.kiosk(ctx, { x: 8.8, z: -10.4, ry: 0 });
-      ctx.hotspot(8.8, -11.7, 0.55);
+      ctx.hotspot(8.8, -11.7, 0.55, 0.13);
       ctx.interact('blockNews', kiosk, new T.Vector3(0, 1.5, -0.86), function () {
         VR.engine.showTip('blockNews');
       });
@@ -446,6 +446,36 @@
         body: '顺着主街走就是镇子中心，路上有店、有灯、有人。' +
               '天黑前尽量走在有人看着的街上。'
       };
+
+      /* ============================================================
+         地面指引 —— 沿街一路指到出口
+         ============================================================ */
+      /* 往南：穿过路口去小镇主街 */
+      P.exitRoute(ctx, [[0, 5.0], [0, -9.0], [0, -19.5]], {
+        mat: M.signGreen, width: 0.30, arrowEvery: 4.0, size: 1.8
+      });
+      P.floorExit(ctx, 0, -20.4, 0, -1, { w: 2.8, d: 2.8, label: '出口', sub: 'EXIT' });
+
+      /* 往北：回车站 */
+      P.floorArrow(ctx, 1.4, 9.9, 0.6, 1.0, { size: 1.5 });
+      P.floorDecal(ctx, function (g, W, H) {
+        g.clearRect(0, 0, W, H);
+        g.fillStyle = 'rgba(30,120,74,0.88)';
+        g.beginPath();
+        g.moveTo(W * 0.10, H * 0.34);
+        g.lineTo(W * 0.90, H * 0.34);
+        g.lineTo(W * 0.90, H * 0.92);
+        g.lineTo(W * 0.10, H * 0.92);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = 'bold 108px "Microsoft YaHei","PingFang SC",sans-serif';
+        g.fillText('进站', W * 0.5, H * 0.50);
+        g.font = 'bold 52px Arial,sans-serif';
+        g.fillText('ENTRANCE', W * 0.5, H * 0.73);
+      }, 2.4, 2.4, 1.4, 11.0, Math.PI);
 
       /* 边界 */
       ctx.setBounds({ minX: -28.0, maxX: 28.0, minZ: -29.0, maxZ: 24.0 });

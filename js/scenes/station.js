@@ -45,11 +45,71 @@
     ctx.solid(0.3,  ctx.ceilH, 26, ctx.M.wall, -13,  ctx.ceilH / 2, -1);      // 左墙
     ctx.solid(0.3,  ctx.ceilH, 26, ctx.M.wall,  13,  ctx.ceilH / 2, -1);      // 右墙
     ctx.solid(26.3, ctx.ceilH, 0.3, ctx.M.wall,  0,  ctx.ceilH / 2, 11);       // 前墙
-    ctx.solid(4.6,  3.4,    0.3, ctx.M.wallIn, -4.40, 1.70, -14.6);      // 门内暗部（挡人）
     /* 门框 */
     ctx.solid(0.30, 3.60, 0.50, ctx.M.trim, -6.70, 1.80, -12.60);
     ctx.solid(0.30, 3.60, 0.50, ctx.M.trim, -2.10, 1.80, -12.60);
     ctx.solid(5.00, 0.30, 0.50, ctx.M.trim, -4.40, 3.55, -12.60);
+
+    /* ============================================================
+       门里是门廊，门外是白天的街 —— 不能是一堵白墙
+       站在大厅里要一眼看出"那边有亮光"，才知道那是出口
+       ============================================================ */
+    ctx.solid(0.3, 3.4, 4.8, ctx.M.wallIn, -7.05, 1.70, -15.30);   /* 门廊左壁 */
+    ctx.solid(0.3, 3.4, 4.8, ctx.M.wallIn, -1.75, 1.70, -15.30);   /* 门廊右壁 */
+    ctx.box(5.6, 0.20, 4.8, ctx.M.wallIn, -4.40, 3.50, -15.30);     /* 门廊顶 */
+    ctx.box(5.6, 0.06, 4.8, ctx.M.trim,  -4.40, 0.03, -15.30);     /* 门廊地坪 */
+    /* 门外的街 */
+    ctx.box(8.0, 6.4, 0.20, ctx.mat(0xdcebf2), -4.40, 3.20, -18.60);   /* 天空 */
+    ctx.box(8.0, 1.30, 0.26, ctx.M.concrete, -4.40, 0.65, -18.40);      /* 人行道 */
+    ctx.box(8.0, 0.60, 0.26, ctx.M.leafDeep,  -4.40, 1.60, -18.40);      /* 绿化带 */
+    ctx.box(1.6, 3.4, 0.30, ctx.M.brick,    -7.60, 1.70, -18.00);         /* 远处的楼 */
+    ctx.box(1.6, 2.8, 0.30, ctx.M.concrete, -1.20, 1.40, -18.00);
+    /* 雨棚的外沿（从门里看出去） */
+    ctx.box(6.6, 0.30, 3.6, ctx.M.trim, -4.40, 3.60, -14.80);
+    /* 人走不出这扇门 —— 出站靠按门上的牌子 */
+    ctx.invisibleBlocker(6.0, 4.0, 0.5, -4.40, 2.0, -12.95);
+
+    /* 玻璃门（两扇，中间一条竖框） */
+    var glassMat = ctx.mat(0xdff0f6, { transparent: true, opacity: 0.30 });
+    var door = ctx.group(-4.40, 0, -12.94, 0);
+    ctx.part(door, 2.20, 2.94, 0.06, glassMat, -1.14, 1.53, 0);
+    ctx.part(door, 2.20, 2.94, 0.06, glassMat,  1.14, 1.53, 0);
+    ctx.part(door, 0.10, 3.00, 0.10, ctx.M.metal, 0, 1.53, 0);
+    ctx.part(door, 2.24, 0.12, 0.10, ctx.M.metal, -1.14, 0.09, 0);
+    ctx.part(door, 2.24, 0.12, 0.10, ctx.M.metal,  1.14, 0.09, 0);
+    ctx.part(door, 2.24, 0.12, 0.10, ctx.M.metal, -1.14, 2.97, 0);
+    ctx.part(door, 2.24, 0.12, 0.10, ctx.M.metal,  1.14, 2.97, 0);
+    ctx.part(door, 0.09, 1.10, 0.10, ctx.M.metal, -0.55, 1.30, 0.06);   /* 推手 */
+    ctx.part(door, 0.09, 1.10, 0.10, ctx.M.metal,  0.55, 1.30, 0.06);
+    /* 门上的绿色安全条 */
+    ctx.part(door, 2.16, 0.16, 0.03, ctx.M.signGreen, -1.14, 2.40, 0.04);
+    ctx.part(door, 2.16, 0.16, 0.03, ctx.M.signGreen,  1.14, 2.40, 0.04);
+    ctx.scene.add(door);
+
+    /* 门头的大指示牌 —— 大厅里任何地方抬头都能看见 */
+    ctx.box(4.4, 1.05, 0.14, ctx.M.signGreen, -4.40, 4.05, -12.72);
+    ctx.decal(function (g, W, H) {
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 150px "Microsoft YaHei","PingFang SC",sans-serif';
+      g.fillText('出站口', W * 0.38, H * 0.40);
+      g.font = 'bold 64px Arial,sans-serif';
+      g.fillText('EXIT', W * 0.38, H * 0.72);
+      /* 往下指的箭头 */
+      g.beginPath();
+      g.fillStyle = '#ffffff';
+      g.moveTo(W * 0.80, H * 0.14);
+      g.lineTo(W * 0.93, H * 0.44);
+      g.lineTo(W * 0.845, H * 0.44);
+      g.lineTo(W * 0.845, H * 0.86);
+      g.lineTo(W * 0.755, H * 0.86);
+      g.lineTo(W * 0.755, H * 0.44);
+      g.lineTo(W * 0.67, H * 0.44);
+      g.closePath();
+      g.fill();
+    }, 4.20, 0.92, -4.40, 4.05, -12.62, 0, false);
 
     /* 内隔断 A（x -13 ~ -4，带门洞 x -8.5 ~ -6.3） */
     ctx.solid(4.5, ctx.ceilH, 0.3, ctx.M.wall, -10.75, ctx.ceilH / 2, -3.6);
@@ -541,15 +601,38 @@
        场景出口：去站外的小区
        —— 门边立一块可按的指示牌，位置低，伸手就能够到
        ============================================================ */
-    var toOut = ctx.group(-1.35, 0, -12.35, 0);
-    ctx.part(toOut, 0.16, 1.55, 0.16, ctx.M.metal, 0, 0.78, 0);
-    ctx.part(toOut, 0.90, 0.52, 0.10, ctx.M.signGreen, 0, 1.62, 0);
-    ctx.part(toOut, 0.62, 0.11, 0.03, ctx.M.paper, -0.06, 1.66, 0.06);
-    ctx.part(toOut, 0.40, 0.08, 0.03, ctx.M.paper, -0.10, 1.50, 0.06);
-    ctx.hotspot(-1.35, -11.7, 0.6);
-    ctx.interact('toExterior', toOut, new ctx.T.Vector3(0, 1.62, 0.10), function () {
+    /* 出口就是这扇门本身 —— 站到跟前按 E 就出站 */
+    ctx.hotspot(-4.40, -11.6, 0.9);
+    ctx.interact('toExterior', door, new ctx.T.Vector3(0, 1.50, 0.10), function () {
       VR.goExterior();
     });
+
+    /* ============================================================
+       地面指引 —— 一路画到出口，别让玩家在大厅里瞎转
+       ============================================================ */
+    var P = VR.props;
+    /* 色带 + 箭头：从大厅中间一路指到出站口 */
+    P.exitRoute(ctx, [[1.2, 7.5], [1.2, -2.0], [-1.0, -4.6], [-4.4, -9.4], [-4.4, -10.4]], {
+      mat: ctx.M.signGreen, width: 0.34, arrowEvery: 3.2, size: 1.9, y: 0.02
+    });
+    /* 门口的地面字 */
+    P.floorExit(ctx, -4.4, -11.4, 0, -1, { w: 2.8, d: 2.8, y: 0.02 });
+
+    /* 门边再立一块矮牌，方便不抬头的人也找得到 */
+    var toOut = ctx.group(-7.55, 0, -12.20, 0);
+    ctx.part(toOut, 0.16, 1.55, 0.16, ctx.M.metal, 0, 0.78, 0);
+    ctx.part(toOut, 0.95, 0.52, 0.10, ctx.M.signGreen, 0, 1.62, 0);
+    ctx.part(toOut, 0.66, 0.11, 0.03, ctx.M.paper, -0.06, 1.66, 0.06);
+    ctx.part(toOut, 0.42, 0.08, 0.03, ctx.M.paper, -0.10, 1.50, 0.06);
+    ctx.hotspot(-7.55, -11.6, 0.6);
+    ctx.interact('toExteriorSign', toOut, new ctx.T.Vector3(0, 1.62, 0.10), function () {
+      VR.goExterior();
+    });
+    VR.TIPS.toExteriorSign = {
+      title: '出站口',
+      body: '顺着地上的绿色箭头走，就能到出站口。' +
+            '出站前再看一眼自己在哪、要去哪 —— 别在陌生的地方乱走。'
+    };
 
     },
 
