@@ -113,6 +113,7 @@
       /* ---------- 户外 / 仓库 ---------- */
       sky:        mat(0xd7e3ea),
       grass:      mat(0x9fae8c),
+      soil:       mat(0x6b5c4a),
       asphalt:    mat(0x8d8d88),
       ballast:    mat(0x9c948a),
       steel:      mat(0xb8bcc0),
@@ -869,12 +870,16 @@
       VR.game.bound = false;
       /* 警察是每个场景各有一个 —— 换场景就清掉上一个的 */
       VR.game.police = null;
+      /* 站厅值守的穿制服的人（和"报警叫来的警察"不是一回事） */
+      VR.game.guard = null;
+      /* 本场景里可以求助的穿制服的人 */
+      VR.game.uniformed = [];
       VR.game.hostages = null;
       VR.game.bindRope = null;
       VR.game.warehouseDone = false;
       VR.scenes[name].build(ctx);
-      /* 出生点 */
-      var sp = def.spawn || { x: 0, z: 6, yaw: 0 };
+      /* 出生点 —— opts.spawn 可以覆盖默认出生点（从隔壁场景进来时用） */
+      var sp = opts.spawn || def.spawn || { x: 0, z: 6, yaw: 0 };
       player.pos.set(sp.x, 0, sp.z);
       player.vy = 0;
       controls.yaw = sp.yaw || 0;
@@ -1167,6 +1172,7 @@
     get player() { return player; },
     get npcs() { return npcs; },
     get interactRoots() { return interactRoots; },
+    get currentTarget() { return currentTarget; },
     get camera() { return camera; },
     get scene() { return scene; },
     get controls() { return controls; },

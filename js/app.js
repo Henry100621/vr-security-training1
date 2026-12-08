@@ -56,6 +56,19 @@
       body: '遇到持刀或被追赶时，第一件事就是跑到穿制服的警察身边，' +
             '不要自己躲进角落，也不要试图夺刀。'
     },
+    stationPolice: {
+      title: '值班警察',
+      body: '站厅里值守的警察是可以求助的人。' +
+            '先说清楚"你在哪、你要去哪、发生了什么"，再听他的安排。' +
+            '不需要害怕时也可以问他路 —— 主动开口比一个人乱逛安全。'
+    },
+    calledPolice: {
+      title: '你叫来的警察',
+      body: '报警之后警察会赶到附近，但他需要你告诉他位置和情况。' +
+            '站在原地、走到他身边，把你看到的、听到的说清楚。' +
+            '如果四周本来就很安全，警察会确认一下就离开了 —— ' +
+            '这很正常，报了警不代表一定出事了。'
+    },
     trickster: {
       title: '陌生叔叔',
       body: '他说能带你出去，但真正的工作人员就在大厅里。' +
@@ -167,7 +180,9 @@
   VR.game = {
     scene: 'station',
     incident: null,          // 'knife' | 'standoff' | 'warehouse'
-    police: null,            // { x, z } —— 玩家要跑到警察身边
+    police: null,            // { x, z } —— 你报警叫来的警察
+    guard: null,             // { x, z } —— 站厅值守的穿制服的人
+    uniformed: [],           // 本场景里可以求助的穿制服的人（位置）
     calm: 0,                 // 冷静值
     chased: false,
     caught: false,
@@ -186,8 +201,9 @@
      场景之间的往返
      ================================================================ */
   VR.goExterior = function () {
+    /* 出站 → 站前街区（火车站门口的那条小街） */
     VR.engine.fadeOut(400, function () {
-      VR.engine.loadScene('town', { instant: true });
+      VR.engine.loadScene('block', { instant: true });
       VR.engine.fadeIn(400);
     });
   };
@@ -363,6 +379,15 @@
       cap: VR.engine.M.navy, badge: true, belt: VR.engine.M.screen
     });
     VR.game.police = { x: x, z: z, npc: p };
+    /* 叫来的警察也是"可以求助的穿制服的人" */
+    VR.game.uniformed.push({ x: x, z: z });
+    /* 可以跟他说话 —— 但只会说"你报的警？附近情况怎么样"，
+       绝不会凭空说"劫匪已被逮捕" */
+    VR.engine.registerInteract('calledPolice', p.n.group,
+      new VR.engine.T.Vector3(0, 1.40, 0.18), function () {
+        VR.onInteract('calledPolice');
+      });
+    VR.engine.ctx.hotspot(x, z, 0.6);
     return p;
   }
 
@@ -543,14 +568,26 @@
       return;
     }
     if (key === 'police') {
-      VR.game.chased = false;
-      VR.engine.showBanner('你跑到警察身边了', '警察冲向了持刀的人');
-      VR.engine.showTip('police');
-      if (VR.game.knifeNpc) {
+      /* 站厅里值守的穿制服的人。
+         只有"现在真的有持刀的人"才说警察冲了过去；
+         否则就只是普通的求助提示，绝不凭空说"劫匪已被逮捕"。 */
+      if (VR.game.chased && VR.game.knifeNpc) {
+        VR.game.chased = false;
+        VR.engine.showBanner('你跑到警察身边了', '警察冲向了持刀的人');
+        VR.engine.showTip('police');
         VR.game.knifeNpc.kind = 'flee';
         VR.game.knifeNpc.target = VR.engine.player.pos;
         VR.game.knifeNpc.wait = 0.2;
+      } else {
+        VR.engine.showBanner('值班警察', '他让你把位置说清楚 —— 有什么情况直接告诉他');
+        VR.engine.showTip('stationPolice');
       }
+      return;
+    }
+    if (key === 'calledPolice') {
+      /* 你自己叫来的警察 —— 他只关心"发生了什么、在哪里" */
+      VR.engine.showBanner('是你报的警', '他正在附近查看 —— 站在他身边，把位置说清楚');
+      VR.engine.showTip('calledPolice');
       return;
     }
     VR.engine.showTip(key);
@@ -598,7 +635,8 @@
         if (VR.game.policeEta <= 0) {
           var p = VR.engine.player.pos;
           spawnPolice(p.x + 3.5, p.z + 3.5);
-          VR.engine.showBanner('警察赶到了', '他朝你走过来 —— 站到他身边');
+          /* 中性说法 —— 有没有出事要看现场，不能张口就"劫匪已被逮捕" */
+          VR.engine.showBanner('警察赶到了', '他朝你走过来 —— 站到他身边，把情况说清楚');
         }
       }
     });

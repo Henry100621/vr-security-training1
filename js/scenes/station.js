@@ -493,8 +493,12 @@
       shirt: ctx.M.navy, pants: ctx.M.navyLt, hair: ctx.M.hair3,
       cap: ctx.M.navy, badge: true, belt: ctx.M.screen
     });
-    VR.game.police = { x: 0.0, z: -2.2 };
-    VR.game.stationPolice = VR.game.police;
+    /* 大厅值守的保安 —— 他是"可以求助的人"，不是"你报警叫来的警察"。
+       game.police 留给"报警后赶来的警察"，两者不能混，否则
+       在大厅里报警会因为已有 police 而永远叫不来人 */
+    VR.game.guard = { x: 0.0, z: -2.2 };
+    /* 本场景可以求助的穿制服的人 */
+    VR.game.uniformed = [{ x: 0.0, z: -2.2 }];
     ctx.hotspot(0.0, -2.2, 0.65);
     ctx.interact('police', police.n.group, new ctx.T.Vector3(0, 1.40, 0.18), function () {
       VR.onInteract('police');
@@ -586,21 +590,25 @@
         return;
       }
 
-      /* 警察：只要站到警察身边，警察就会行动 */
-      if (g.police) {
-        var pd = Math.hypot(p.x - g.police.x, p.z - g.police.z);
-        if (pd < 2.6) {
-          g.chased = false;
-          g.knifeNpc.kind = 'flee';
-          g.knifeNpc.target = p;
-          g.knifeNpc.wait = 0.2;
-          VR.engine.showBanner('警察挡在了你前面', '他冲向了持刀的人 —— 你安全了');
-          VR.TIPS.police = {
-            title: '警察',
-            body: '遇到持刀或被追赶时，第一件事就是跑到穿制服的警察身边，' +
-                  '不要自己躲进角落，也不要试图夺刀。'
-          };
-          return;
+      /* 警察：只要站到穿制服的人身边，他就会行动
+         —— 值守的保安（guard）和报警叫来的警察（police）都算 */
+      if (g.uniformed && g.uniformed.length) {
+        for (var u = 0; u < g.uniformed.length; u++) {
+          var uu = g.uniformed[u];
+          var pd = Math.hypot(p.x - uu.x, p.z - uu.z);
+          if (pd < 2.6) {
+            g.chased = false;
+            g.knifeNpc.kind = 'flee';
+            g.knifeNpc.target = p;
+            g.knifeNpc.wait = 0.2;
+            VR.engine.showBanner('警察挡在了你前面', '他冲向了持刀的人 —— 你安全了');
+            VR.TIPS.police = {
+              title: '警察',
+              body: '遇到持刀或被追赶时，第一件事就是跑到穿制服的警察身边，' +
+                    '不要自己躲进角落，也不要试图夺刀。'
+            };
+            return;
+          }
         }
       }
 

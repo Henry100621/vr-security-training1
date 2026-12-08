@@ -153,7 +153,7 @@
       ctx.part(exitG, 1.1, 0.12, 0.03, M.paper, -0.1, 2.44, 0.04);
       ctx.hotspot(8.2, -3.4, 0.55);
       ctx.interact('warehouseExit', exitG, new ctx.T.Vector3(0, 2.4, 0.08), function () {
-        VR.engine.loadScene('town');
+        VR.engine.loadScene('block');
         VR.engine.showBanner('你逃出来了', '回到小镇 —— 以后别跟陌生人走');
       });
       VR.TIPS.warehouseExit = {
@@ -187,7 +187,6 @@
     update: function (dt, now) {
       /* 被绑状态：玩家不能动，绳子跟着 */
       if (VR.game.bound) {
-        VR.engine.player.pos.x = 0;
         VR.engine.player.pos.x = -4.0;
         VR.engine.player.pos.z = 6.5;
       }

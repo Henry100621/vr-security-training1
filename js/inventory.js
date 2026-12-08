@@ -162,6 +162,13 @@
       if (popEl && !popEl.hidden && !popEl.contains(e.target) &&
           !(barEl && barEl.contains(e.target))) closeSlot();
     });
+    /* Esc：先关手机，再关格子提示 */
+    document.addEventListener('keydown', function (e) {
+      if (e.code !== 'Escape') return;
+      if (VR.dialogue && VR.dialogue.isOpen && VR.dialogue.isOpen()) return;
+      if (phoneEl && !phoneEl.hidden) { e.preventDefault(); closePhone(); return; }
+      if (popEl && !popEl.hidden) { e.preventDefault(); closeSlot(); }
+    });
   }
 
   VR.inventory = {
