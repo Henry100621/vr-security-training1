@@ -1,0 +1,125 @@
+/* ============================================================
+   全部样式。不引外部字体/图片/CSS。浅色、克制、留白多。
+   ============================================================ */
+:root{
+  --bg:        #eef0f1;
+  --surface:   #fdfdfc;
+  --ink:       #1b1b1a;
+  --ink-soft:  #55554f;
+  --ink-mute:  #8a8a82;
+  --rule:      #e0e0da;
+  --accent:    #b4543f;
+  --shadow:    0 1px 2px rgba(0,0,0,.04), 0 8px 28px rgba(0,0,0,.06);
+}
+*{ box-sizing:border-box; margin:0; padding:0; }
+html,body{ height:100%; }
+body{
+  background:var(--bg); color:var(--ink); overflow:hidden;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:15px; line-height:1.7; -webkit-font-smoothing:antialiased;
+  display:flex; flex-direction:column;
+}
+
+/* ---------- 顶部标题行 ---------- */
+header{
+  flex:0 0 auto; padding:18px 28px 14px; border-bottom:1px solid var(--rule);
+  display:flex; align-items:baseline; gap:18px; flex-wrap:wrap;
+}
+h1{ font-size:17px; font-weight:600; letter-spacing:.01em; }
+.lede{ font-size:13px; color:var(--ink-soft); }
+.lede kbd{
+  font:inherit; font-size:12px; color:var(--ink-soft);
+  border:1px solid var(--rule); border-bottom-width:2px; border-radius:4px;
+  padding:1px 5px; background:var(--surface);
+}
+.note{ margin-left:auto; font-size:12px; color:var(--ink-mute); }
+
+/* ---------- 舞台 ---------- */
+.stage{ flex:1 1 auto; position:relative; min-height:0; }
+.stage canvas{ display:block; width:100%; height:100%; touch-action:none; }
+.stage canvas.locked{ cursor:none; }
+
+/* ---------- 右上角：视角切换按钮 ---------- */
+.mode-btn{
+  position:absolute; right:24px; top:20px; z-index:20;
+  padding:8px 16px; border:1px solid var(--rule); border-radius:8px;
+  background:var(--surface); color:var(--ink-soft);
+  font:inherit; font-size:13px; letter-spacing:.01em; cursor:pointer;
+  box-shadow:var(--shadow);
+  transition:color .15s ease, border-color .15s ease;
+}
+.mode-btn:hover{ color:var(--ink); border-color:#c9c9c1; }
+.mode-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+/* ---------- 准星 + 交互提示 ---------- */
+.reticle{
+  position:absolute; left:50%; top:50%; width:7px; height:7px; margin:-3.5px 0 0 -3.5px;
+  border-radius:50%; background:rgba(27,27,26,.45); z-index:10; pointer-events:none;
+}
+.reticle.active{ background:var(--accent); box-shadow:0 0 0 3px rgba(180,84,63,.22); }
+.hint{
+  position:absolute; left:50%; bottom:34px; transform:translateX(-50%);
+  z-index:10; pointer-events:none;
+  padding:7px 16px; border-radius:999px;
+  background:rgba(253,253,252,.92); border:1px solid var(--rule);
+  font-size:13px; color:var(--ink-soft); box-shadow:var(--shadow);
+  opacity:0; transition:opacity .18s ease;
+}
+.hint.show{ opacity:1; }
+.hint b{ color:var(--accent); font-weight:600; }
+
+/* ---------- 安全提示 ---------- */
+.tip{
+  position:absolute; left:28px; bottom:28px; max-width:min(440px, 58%);
+  background:var(--surface); border:1px solid var(--rule); border-radius:10px;
+  box-shadow:var(--shadow); padding:15px 17px; z-index:15;
+  opacity:0; transform:translateY(8px); pointer-events:none;
+  transition:opacity .22s ease, transform .22s ease;
+}
+.tip.show{ opacity:1; transform:none; pointer-events:auto; }
+.tip h2{ font-size:14px; font-weight:600; display:flex; align-items:center; gap:8px; }
+.tip h2::before{
+  content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); flex:0 0 auto;
+}
+.tip p{ margin-top:6px; font-size:13.5px; color:var(--ink-soft); }
+.tip .close{ margin-top:9px; font-size:12px; color:var(--ink-mute); }
+.tip .close b{ color:var(--ink-soft); font-weight:500; }
+
+/* ---------- 状态 ---------- */
+.status{
+  position:absolute; left:28px; top:22px; z-index:10;
+  font-size:12px; color:var(--ink-mute); display:flex; align-items:center; gap:8px;
+}
+.status .dot{ width:6px; height:6px; border-radius:50%; background:var(--ink-mute); }
+.status.live .dot{ background:#7a9a76; }
+
+/* ============================================================
+   CSS 3D 降级版本（Three.js CDN 加载失败时启用）
+   ============================================================ */
+.css3d{ position:absolute; inset:0; perspective:900px; perspective-origin:50% 42%; overflow:hidden; }
+.css3d[hidden]{ display:none; }
+.css-room{
+  position:absolute; left:50%; top:46%; width:0; height:0;
+  transform-style:preserve-3d; transform:translate(-50%,-50%);
+}
+.css-floor{
+  position:absolute; left:-140px; top:-140px; width:280px; height:280px;
+  background:
+    repeating-linear-gradient(0deg,   rgba(0,0,0,.055) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg,  rgba(0,0,0,.055) 0 1px, transparent 1px 28px),
+    #ececea;
+  transform:rotateX(90deg);
+}
+.css-wall{ position:absolute; background:#f0f0ed; border:1px solid #e2e2dd; }
+.css-wall.back{ left:-140px; top:-90px; width:280px; height:120px; transform:translateZ(-90px); }
+.css-wall.left{ left:-140px; top:-90px; width:180px; height:120px; transform:rotateY(90deg); transform-origin:left center; }
+.css-desk{ position:absolute; left:-24px; top:-26px; width:48px; height:34px; background:#e4e4df; border:1px solid #d8d8d2; transform:translate3d(38px,-13px,-26px) rotateY(-14deg); }
+.css-obj{ position:absolute; border:0; padding:0; font:inherit; cursor:pointer; background:transparent; transform-style:preserve-3d; }
+.css-person{ left:-11px; top:-46px; width:22px; height:46px; transform:translate3d(-52px,-23px,-64px) rotateY(12deg); }
+.css-person::before{ content:""; position:absolute; left:5px; top:11px; width:12px; height:35px; background:var(--slate,#59636f); border-radius:6px 6px 3px 3px; }
+.css-person::after{ content:""; position:absolute; left:7px; top:1px; width:8px; height:8px; background:var(--slate,#59636f); border-radius:50%; }
+.css-alarm{ left:-14px; top:-20px; width:28px; height:20px; transform:translate3d(44px,-10px,-24px) rotateY(-14deg); background:var(--surface); border:1px solid var(--rule); border-radius:3px; box-shadow:0 2px 6px rgba(0,0,0,.10); }
+.css-alarm::after{ content:""; position:absolute; left:11px; top:7px; width:6px; height:6px; background:var(--accent); border-radius:50%; }
+.css-obj:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+
+@media (prefers-reduced-motion:reduce){ .tip,.hint{ transition:none; } }

@@ -1,8 +1,8 @@
 # vr-security-training1
 
-面向青少年的安保 VR 实训交互系统 —— 单文件 3D 原型。
+面向青少年的安保 VR 实训交互系统 —— 3D 原型。
 
-整个系统只有一个 `index.html`：双击用浏览器打开即可，**无需构建、无需安装依赖**。
+拆成 HTML / CSS / JavaScript 三个文件：双击 `index.html` 即可打开，**无需构建、无需安装依赖**。
 
 ## 场景
 
@@ -40,7 +40,13 @@
 - **第三人称**：独立的跟随相机，不复用指针锁相机的旋转。
 - **位移**：`requestAnimationFrame` 的 delta time 计算，帧率无关。
 - **碰撞**：`Box3` 包围盒判定，不引入物理引擎。
-- **样式**：全部内联，不引外部字体 / 图片 / CSS。
+- **样式**：不引外部字体 / 图片 / CSS。
+
+### 为什么不用 ES module
+
+`js/app.js` 用普通 `<script src>` 引入，而不是 `type="module"`。原因和 Three.js 选 UMD 而非 ESM 是同一个：`file://` 协议下 ES module 会被 CORS 拦掉（`origin 'null'`），双击打开就会白屏。普通 `<script src>` 不受此限制，已实测可用。
+
+同理，脚本放在 `</body>` 之前按顺序加载，DOM 就绪后立即执行，不需要 `defer`。
 
 ## 本地预览
 
@@ -54,6 +60,8 @@ python -m http.server 8000
 ## 文件
 
 ```
-index.html    全部内容（HTML + CSS + JS）
+index.html       页面结构
+css/style.css    全部样式
+js/app.js        全部逻辑
 .gitignore
 ```
