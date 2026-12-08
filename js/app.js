@@ -273,7 +273,8 @@
     npc.kind = 'chase';
     npc.route = null;            /* 不再绕路，直冲玩家 */
     npc.target = VR.engine.player.pos;
-    npc.speed = 3.1;             /* 比玩家小跑(6.4)慢，但比走路(3.0)快 */
+    /* 速度：比走路(3.0)快，但比玩家小跑(6.4)慢 —— 跑得掉 */
+    npc.speed = 3.6;
     npc.wait = 0;
     VR.engine.showBanner('有人掏出了刀', '快跑到穿制服的警察身边！');
   }
@@ -373,8 +374,9 @@
       if (npc) startTrickster(npc);
       return;
     }
-    /* 持刀者：靠近就开始追 */
+    /* 持刀者：靠近就开始追，同时给出提示 */
     if (key === 'knife') {
+      VR.engine.showTip('knife');
       var k = VR.game.knifeNpc;
       if (k) startKnife(k);
       return;
@@ -383,6 +385,7 @@
     if (key === 'police') {
       VR.game.chased = false;
       VR.engine.showBanner('你跑到警察身边了', '警察冲向了持刀的人');
+      VR.engine.showTip('police');
       VR.TIPS.police = {
         title: '警察',
         body: '遇到持刀或被追赶时，跑到穿制服的警察身边，' +

@@ -197,6 +197,16 @@
     g.traverse(function (o) {
       if (o.isMesh) { o.material = o.material.clone(); o.userData.tipKey = key; }
     });
+    /* 如果这是一个 NPC，把"焦点在哪"告诉它 —— */
+    /* 接近型 NPC 要站在玩家看得见的位置，而不是走过玩家身边 */
+    for (var i = 0; i < npcs.length; i++) {
+      if (npcs[i].n && npcs[i].n.group === g) {
+        npcs[i].focusWorld = function () {
+          return worldFocus(key);
+        };
+        break;
+      }
+    }
   }
 
   /* ================================================================
@@ -576,7 +586,7 @@
     npc.group.rotation.y = opt.yaw || 0;
     scene.add(npc.group);
     var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'approach',
-              speed: opt.speed || 0.75, stopAt: opt.stopAt || 2.2,
+              speed: opt.speed || 0.75, stopAt: opt.stopAt || 1.7,
               phase: Math.random() * 6.28, radius: opt.radius,
               route: opt.route ? opt.route.slice() : null, ri: 0 };
     npcs.push(o);
@@ -683,7 +693,12 @@
     var stopAt = o.stopAt || 2.2;
 
     /* 到了：站定，转身看着玩家 */
-    if (d < stopAt) {
+    /* 注意用"焦点"而不是身体来量距离 —— 交互判定看的是焦点，
+       站位太靠前的话玩家会看不到他（他已经走过玩家身边了） */
+    var focus = o.focusWorld ? o.focusWorld() : null;
+    var fd = focus ? Math.hypot(focus.x - p.x, focus.z - p.z) : d;
+
+    if (fd < stopAt) {
       faceToward(g, dx, dz, dt, 3);
       o.phase += dt;
       var br = Math.sin(o.phase * 1.6) * 0.012;
@@ -715,6 +730,11 @@
 
     /* 还是看不见玩家 —— 站着等他过来，别顶着墙 */
     if (!hasLineOfSight(g.position.x, g.position.z, p.x, p.z)) {
+      /* 但也别干等：如果离得不远，就朝玩家那边挪一点，贴着墙等 */
+      var nudge = Math.min(o.speed * 0.4 * dt, d - stopAt * 0.9);
+      if (nudge > 0) {
+        npcMove(g, dx / d * nudge, dz / d * nudge, o.radius || 0.34);
+      }
       faceToward(g, dx, dz, dt, 2);
       o.phase += dt;
       n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.04;
@@ -795,6 +815,12 @@
       disposeScene();
       /* 换一套灯光参数 —— 室内 / 户外 / 仓库各不相同 */
       applyLook(def.look);
+      /* 重置危险事件的状态，否则第二次进站会直接被抓 */
+      VR.game.chased = false;
+      VR.game.caught = false;
+      VR.game.knifeTriggered = false;
+      VR.game.luring = false;
+      VR.game.incident = null;
       VR.scenes[name].build(ctx);
       /* 出生点 */
       var sp = def.spawn || { x: 0, z: 6, yaw: 0 };

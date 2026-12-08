@@ -71,7 +71,7 @@
       var stairNpc = ctx.makeApproach({
         x: -9.4, z: -2.0, yaw: 1.4,
         shirt: M.olive, pants: M.cloth2, skin: M.skin, hair: M.hair2,
-        speed: 0.5, stopAt: 2.6
+        speed: 0.5, stopAt: 1.7
       });
       ctx.interact('oldStair', stairNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('老式外挂楼梯', '扶手锈了，台阶也窄，别跑', 'oldStair');
@@ -87,7 +87,7 @@
       var junkNpc = ctx.makeApproach({
         x: 9.0, z: 4.0, yaw: -1.2,
         shirt: M.sand, pants: M.cloth2, skin: M.skin, hair: M.hair,
-        speed: 0.5, stopAt: 2.6
+        speed: 0.5, stopAt: 1.7
       });
       ctx.interact('junk', junkNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('堆放的杂物', '挡住路，也挡消防通道', 'junk');
@@ -103,7 +103,7 @@
       var neighbour = ctx.makeApproach({
         x: 3.0, z: 9.0, yaw: -1.6,
         shirt: M.navyLt, pants: M.cloth2, skin: M.skin, hair: M.hair2,
-        speed: 0.45, stopAt: 2.8
+        speed: 0.45, stopAt: 1.7
       });
       ctx.interact('neighbour', neighbour.n.group, new ctx.T.Vector3(0, 1.35, 0.2));
 
@@ -112,7 +112,7 @@
       ctx.makeApproach({
         x: -4.0, z: 4.0, yaw: 1.0,
         shirt: M.plum, pants: M.cloth2, hair: M.hair2, carry: M.wood,
-        speed: 0.5, stopAt: 2.8
+        speed: 0.5, stopAt: 1.7
       });
       /* 在门口择菜的奶奶 */
       ctx.makeStatic({ x: -1.6, z: 10.6, yaw: 2.6, shirt: M.sand, pants: M.cloth2, hair: M.hair, carry: M.binGreen });
@@ -133,7 +133,7 @@
       ctx.makeApproach({
         x: -13.0, z: 6.0, yaw: 0.4,
         shirt: M.teal, pants: M.cloth2, hair: M.hair,
-        speed: 0.42, stopAt: 2.8
+        speed: 0.42, stopAt: 1.7
       });
 
       /* ---------- 日常细节 ---------- */
@@ -205,6 +205,7 @@
       ctx.part(townSign, 1.0, 0.08, 0.02, M.paper, -0.2, 2.18, 0.04);
       ctx.hotspot(0, 13.6, 0.5);
       ctx.interact('townSign', townSign, new ctx.T.Vector3(0, 2.3, 0.08), function () {
+        VR.engine.showTip('townSign');
         VR.engine.showBanner('青石巷小区', '坐车回火车站外的小区');
       });
 

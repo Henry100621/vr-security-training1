@@ -362,13 +362,12 @@
 
 
     /* ================= 可交互对象 ================= */
-    /* 1) 可疑人员 —— 站在主入口门口，会主动朝你走过来搭话 */
-    /* route：先从入口穿过隔断 A 的门洞，再直接走向玩家 */
+    /* 1) 可疑人员 —— 刚从入口那边过来，会主动朝你走过来搭话 */
+    /* 站在隔断 A 的门洞里（x -8.4 ~ -6.4），从这个位置能直接看见大厅 */
     var person = ctx.makeApproach({
-      x: -4.6, z: -9.4, yaw: 0.34,
+      x: -7.4, z: -3.1, yaw: 0,
       shirt: ctx.M.cloth, pants: ctx.mat(0x474f59), skin: ctx.M.skin, hair: ctx.M.hair,
-      speed: 0.62, stopAt: 2.4,
-      route: [[-7.4, -7.2], [-7.4, -2.2], [-5.0, 1.0]]
+      speed: 1.9, stopAt: 1.7
     });
     person.n.group.scale.setScalar(1.08);
     var ring = new ctx.T.Mesh(new ctx.T.TorusGeometry(0.34, 0.022, 8, 40), ctx.M.ring);
@@ -393,25 +392,21 @@
     ctx.interact('alarm', alarm, new ctx.T.Vector3(0, 1.58, 0.10));
 
     /* 3) 保安员 —— 站在隔断墙边值守，可交互 */
-    var guardN = ctx.makeNpc({
+    var guardN = ctx.makeStatic({
+      x: 3.2, z: -2.55, yaw: 0.9,
       shirt: ctx.M.navy, pants: ctx.M.navyLt, skin: ctx.M.skin, hair: ctx.M.hair3,
       cap: ctx.M.navy, badge: true, belt: ctx.M.screen
     });
-    guardN.group.position.set(3.2, 0, -2.55);
-    guardN.group.rotation.y = 0.9;
-    ctx.scene.add(guardN.group);
     ctx.hotspot(3.2, -2.55, 0.6);
-    ctx.interact('guard', guardN.group, new ctx.T.Vector3(0, 1.40, 0.18));
+    ctx.interact('guard', guardN.n.group, new ctx.T.Vector3(0, 1.40, 0.18));
 
-    /* 4) 服务台工作人员 —— 可交互 */
-    var staffN = ctx.makeNpc({
+    /* 4) 服务台工作人员 —— 站在服务台后面，面朝排队的人，可交互 */
+    var staffN = ctx.makeStatic({
+      x: 8.4, z: -2.5, yaw: 0,
       shirt: ctx.M.teal, pants: ctx.M.cloth2, skin: ctx.M.skin, hair: ctx.M.hair2, badge: true
     });
-    staffN.group.position.set(8.4, 0, -2.5);
-    staffN.group.rotation.y = Math.PI;
-    ctx.scene.add(staffN.group);
     ctx.hotspot(8.4, -2.5, 0.6);
-    ctx.interact('staff', staffN.group, new ctx.T.Vector3(0, 1.40, 0.18));
+    ctx.interact('staff', staffN.n.group, new ctx.T.Vector3(0, 1.40, 0.18));
 
     /* ================= 其他 NPC =================
        大部分 NPC 不可交互 —— 它们只负责"有人在场"，
@@ -505,24 +500,25 @@
     });
 
     /* 骗子：装作要帮忙的陌生人，会主动凑过来搭话骗你跟着走 */
+    /* 站在入口大厅靠里的位置，能直接看见你走过来的方向 */
     var trickster = ctx.makeApproach({
-      x: -2.0, z: -6.4, yaw: 1.2,
+      x: -3.4, z: -6.0, yaw: 0.6,
       shirt: ctx.M.plum, pants: ctx.M.cloth2, hair: ctx.M.hair2,
-      speed: 0.58, stopAt: 2.3,
-      route: [[-2.0, -1.0], [-2.0, 1.5]]
+      speed: 1.7, stopAt: 1.7
     });
     VR.game.tricksterNpc = trickster;
     ctx.interact('trickster', trickster.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
       VR.onInteract('trickster');
     });
 
-    /* 持刀者：概率很低（大约三成场景才有）。看见你会直接冲过来。 */
+    /* 持刀者：概率很低（大约三成场景才有）。
+       站在服务区一侧的角落，等玩家走近到能看见他的距离才动手 —— */
+    /* 这样玩家还有时间反应，能朝警察那边跑 */
     if (Math.random() < 0.3) {
-      var knife = ctx.makeApproach({
-        x: 11.4, z: 8.2, yaw: -2.2,
+      var knife = ctx.makeStatic({
+        x: 10.2, z: 1.0, yaw: -2.0,
         shirt: ctx.M.dark, pants: ctx.M.dark, hair: ctx.M.hair3,
-        hold: { w: 0.05, h: 0.36, d: 0.03, m: ctx.M.steel },
-        speed: 0.9, stopAt: 1.8
+        hold: { w: 0.05, h: 0.36, d: 0.03, m: ctx.M.steel }
       });
       VR.game.knifeNpc = knife;
       ctx.interact('knife', knife.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
@@ -533,19 +529,20 @@
     /* 骗子会把人带到后面没人的角落（隔断 A 的门洞 x -8.5~-6.3） */
     VR.scenes.station.lureSpot = { x: -11.4, z: -10.6 };
     VR.game.lureTarget = { x: -11.4, z: -10.6 };
-    /* 骗子带路的路线：从隔断门洞穿过去，再走到最里面的角落 */
+    /* 骗子带路的路线：从隔断 A 的门洞穿过去，再走到最里面的角落 */
     trickster.route = [[-7.4, -5.0], [-7.4, -2.6], [-9.5, -5.0], [-11.4, -10.6]];
 
     /* ============================================================
        场景出口：去站外的小区
-       —— 挂在主入口门洞的上方，玩家抬头就能看到
+       —— 门边立一块可按的指示牌，位置低，伸手就能够到
        ============================================================ */
-    var toOut = ctx.group(-4.4, 0, -12.78, 0);
-    ctx.part(toOut, 2.4, 0.34, 0.06, ctx.M.signGreen, 0, 3.95, 0);
-    ctx.part(toOut, 1.6, 0.11, 0.03, ctx.M.paper, -0.2, 3.98, 0.05);
-    ctx.part(toOut, 1.0, 0.08, 0.03, ctx.M.paper, -0.3, 3.84, 0.05);
-    ctx.hotspot(-4.4, -11.6, 0.7);
-    ctx.interact('toExterior', toOut, new ctx.T.Vector3(0, 3.95, 0.08), function () {
+    var toOut = ctx.group(-1.35, 0, -12.35, 0);
+    ctx.part(toOut, 0.16, 1.55, 0.16, ctx.M.metal, 0, 0.78, 0);
+    ctx.part(toOut, 0.90, 0.52, 0.10, ctx.M.signGreen, 0, 1.62, 0);
+    ctx.part(toOut, 0.62, 0.11, 0.03, ctx.M.paper, -0.06, 1.66, 0.06);
+    ctx.part(toOut, 0.40, 0.08, 0.03, ctx.M.paper, -0.10, 1.50, 0.06);
+    ctx.hotspot(-1.35, -11.7, 0.6);
+    ctx.interact('toExterior', toOut, new ctx.T.Vector3(0, 1.62, 0.10), function () {
       VR.goExterior();
     });
 
@@ -579,9 +576,9 @@
       var p = VR.engine.player.pos;
       var d = Math.hypot(p.x - kn.position.x, p.z - kn.position.z);
 
-      /* 还没动手：走近了（进入范围）就自己冲过来 */
+      /* 还没动手：玩家走近到能看清他的距离，他才掏刀冲过来 */
       if (!g.chased) {
-        if (d < 5.5 && !g.knifeTriggered) {
+        if (d < 9.0 && !g.knifeTriggered) {
           g.knifeTriggered = true;
           VR.startKnife(g.knifeNpc);
         }
@@ -607,7 +604,8 @@
       }
 
       /* 被抓：距离足够近就被劫匪围住 */
-      if (d < 1.5 && !g.caught) {
+      /* 给玩家一点时间：持刀者冲过来的速度比小跑慢，跑得掉 */
+      if (d < 1.6 && !g.caught) {
         g.caught = true;
         VR.startStandoff();
       }
