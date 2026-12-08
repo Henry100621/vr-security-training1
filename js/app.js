@@ -251,7 +251,7 @@
         if (ans !== 'follow') {
           VR.engine.showBanner('你没有跟他走', '做得对 —— 先找穿制服的人确认');
           /* 说完就走开，别一直跟着玩家 */
-          VR.engine.dismissNpc(npc);
+          VR.engine.sendHome(npc);
           return;
         }
       }

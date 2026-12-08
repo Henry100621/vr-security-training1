@@ -635,7 +635,9 @@
               speed: opt.speed || 0.75, stopAt: opt.stopAt || 1.7,
               phase: Math.random() * 6.28, radius: opt.radius,
               route: opt.route ? opt.route.slice() : null, ri: 0,
-              home: { x: opt.x, z: opt.z }, arrivedFor: 0 };
+              home: { x: opt.x, z: opt.z }, arrivedFor: 0,
+              /* 最多跟多久（秒）—— 跟完就回自己的位置，不一直黏着玩家 */
+              followFor: 0, maxFollow: opt.maxFollow || 22 };
     npcs.push(o);
     return o;
   }
@@ -763,6 +765,16 @@
   function updateApproacher(o, dt) {
     var n = o.n, g = n.group;
     var p = player.pos;
+
+    /* 跟够时间了就回去 —— 不管玩家是站着还是一直走， */
+    /* 陌生人跟一会儿就该自己回岗位 */
+    o.followFor = (o.followFor || 0) + dt;
+    if (o.followFor > (o.maxFollow || 22)) {
+      o.followFor = 0;
+      if (o.home) { o.kind = 'returnHome'; o.homeIdx = 0; }
+      else dismissNpc(o);
+      return;
+    }
     var dx = p.x - g.position.x, dz = p.z - g.position.z;
     var d = Math.hypot(dx, dz);
     var stopAt = o.stopAt || 2.2;
@@ -902,6 +914,9 @@
       disposeScene();
       /* 换一套灯光参数 —— 室内 / 户外 / 仓库各不相同 */
       applyLook(def.look);
+      /* 对话/被带走时锁住的人，换场景后要解锁 —— */
+      /* 否则从仓库逃出来以后会一直站着走不动 */
+      locked = false;
       /* 重置危险事件的状态，否则第二次进站会直接被抓 */
       VR.game.chased = false;
       VR.game.caught = false;
@@ -1002,6 +1017,7 @@
     makeApproach: makeApproach,
     get player() { return player; },
     get npcs() { return npcs; },
+    get blockers() { return blockers; },
     get camera() { return camera; },
     get scene() { return scene; },
     setBounds: function (b) { BOUNDS = b; },
@@ -1185,6 +1201,18 @@
   }
 
   /* ---------- 让某个 NPC 走开（不想一直跟着玩家） ---------- */
+  /* 让 NPC 走回自己的位置（而不是原地罚站） */
+  function sendHome(npc) {
+    if (!npc) return;
+    var rec = npcs.filter(function (o) { return o.n === npc.n || o === npc; })[0];
+    if (!rec) return;
+    rec.followFor = 0;
+    rec.arrivedFor = 0;
+    rec.route = null;
+    if (rec.home) { rec.kind = 'returnHome'; rec.homeIdx = 0; }
+    else dismissNpc(rec);
+  }
+
   function dismissNpc(npc) {
     if (!npc) return;
     var rec = npcs.filter(function (o) { return o.n === npc.n || o === npc; })[0];
@@ -1209,11 +1237,13 @@
     sleep: sleep,
     endGame: endGame,
     dismissNpc: dismissNpc,
+    sendHome: sendHome,
     onUpdate: function (fn) { onUpdate = fn; },
     get T() { return T; },
     get M() { return M; },
     get player() { return player; },
     get npcs() { return npcs; },
+    get blockers() { return blockers; },
     get interactRoots() { return interactRoots; },
     get currentTarget() { return currentTarget; },
     get camera() { return camera; },

@@ -569,7 +569,7 @@
     var trickster = ctx.makeApproach({
       x: -3.4, z: -6.0, yaw: 0.6,
       shirt: ctx.M.plum, pants: ctx.M.cloth2, hair: ctx.M.hair2,
-      speed: 1.7, stopAt: 1.7
+      speed: 1.7, stopAt: 1.7, maxFollow: 45
     });
     VR.game.tricksterNpc = trickster;
     ctx.interact('trickster', trickster.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {

@@ -117,8 +117,10 @@
         return g;
       }
       apartment(-16.0, -22.0, 0, 12, 8, 15.0);
-      apartment(0.0, -25.5, 0, 14, 8, 18.0);
       apartment(16.0, -22.0, 0, 12, 8, 12.5);
+      /* 出镇路两头各一栋，把街的尽头收住 —— 中间留出通往镇外的路 */
+      apartment(-11.0, -34.0, 0, 12, 9, 14.0);
+      apartment(11.0, -34.0, 0, 12, 9, 11.5);
 
       /* ============================================================
          公园（小区中间的空地）
@@ -260,6 +262,7 @@
       });
       ctx.interact('pond', pondNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('池塘边', '这个水很深，岸边也滑', 'pond');
+        VR.engine.sendHome(pondNpc);
       });
       VR.TIPS.pond = {
         title: '池塘边的警示',
@@ -277,6 +280,7 @@
       });
       ctx.interact('balcony', balNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('高层阳台下', '别往上看太久，也别站在下面', 'balcony');
+        VR.engine.sendHome(balNpc);
       });
       VR.TIPS.balcony = {
         title: '高层阳台的警示',
@@ -293,7 +297,10 @@
         shirt: M.navyLt, pants: M.cloth2, hair: M.hair2,
         speed: 0.7, stopAt: 1.7
       });
-      ctx.interact('neighbour', neighbour.n.group, new ctx.T.Vector3(0, 1.35, 0.2));
+      ctx.interact('neighbour', neighbour.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
+        VR.engine.showTip('neighbour');
+        VR.engine.sendHome(neighbour);
+      });
 
       /* 镇子公告牌 */
       var boardG = ctx.group(-8.6, 0, 6.2, 0.3);

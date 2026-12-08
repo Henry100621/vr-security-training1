@@ -79,7 +79,7 @@
       ctx.part(backSign, 1.4, 0.12, 0.03, M.paper, -0.1, 2.14, 0.06);
       ctx.hotspot(-6.0, 2.0, 0.55);
       ctx.interact('backToTown', backSign, new ctx.T.Vector3(0, 2.1, 0.1), function () {
-        VR.engine.loadScene('town', { spawn: { x: 0, z: -28.5, yaw: 0 } });
+        VR.engine.loadScene('town', { spawn: { x: 0, z: -29.2, yaw: 0 } });
       });
 
       /* ---------- 危险区提示：公路边 ---------- */

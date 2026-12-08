@@ -14,7 +14,7 @@
     title: '站前街区',
     subtitle: '出了站门就是街面 —— 先看清楚这是哪儿',
     /* 站在车站雨棚下，正对着街面（-Z 方向） */
-    spawn: { x: 0, z: 9.2, yaw: 0 },
+    spawn: { x: 0, z: 10.4, yaw: 0 },
     look: { bg: 0xd6e4ec, fog: 0xd6e4ec, fogNear: 32, fogFar: 110,
             amb: 0.84, hemi: 0.30, key: 0.34, fill: 0.16 },
 
@@ -59,7 +59,7 @@
          火车站 —— 街区北头的一栋楼
          正面（立面）在 z = 12
          ============================================================ */
-      ctx.box(30, 9.5, 10, M.concrete, 0, 4.75, 17);         /* 主体 z[12,22] */
+      ctx.solid(30, 9.5, 10, M.concrete, 0, 4.75, 17);        /* 主体 z[12,22] */
       ctx.box(31, 0.8, 11, M.trim, 0, 9.9, 17);               /* 檐口 */
       ctx.box(31, 0.4, 11, M.roof, 0, 10.5, 17);              /* 屋顶 */
       /* 钟楼 */
@@ -205,9 +205,9 @@
       });
 
       /* 广场上的长椅、花坛、树 */
-      P.bench(ctx, { x: -1.0, z: 9.6, ry: Math.PI });
-      P.bench(ctx, { x: 3.4, z: 9.6, ry: Math.PI });
-      P.planter(ctx, { x: 1.2, z: 6.2, w: 3.0, d: 1.3 });
+      P.bench(ctx, { x: -3.6, z: 7.2, ry: Math.PI });
+      P.bench(ctx, { x: 3.4, z: 7.2, ry: Math.PI });
+      P.planter(ctx, { x: -0.6, z: 5.4, w: 3.0, d: 1.3 });
       P.planter(ctx, { x: -8.4, z: 10.6, w: 2.6, d: 1.3 });
       /* 广场西边的自行车棚 */
       P.bikeShelter(ctx, { x: -13.5, z: 6.0, ry: Math.PI / 2, w: 4.0 });
@@ -352,7 +352,10 @@
         shirt: M.navyLt, pants: M.cloth2, hair: M.hair2,
         speed: 0.7, stopAt: 1.7
       });
-      ctx.interact('neighbour', neighbour.n.group, new T.Vector3(0, 1.35, 0.2));
+      ctx.interact('neighbour', neighbour.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+        VR.engine.showTip('neighbour');
+        VR.engine.sendHome(neighbour);
+      });
 
       /* ============================================================
          危险区提示 NPC —— 会明确说清"这个动作为什么危险"
@@ -365,6 +368,7 @@
       });
       ctx.interact('crossing', roadNpc.n.group, new T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('马路口', '别从车前面车后头穿出来', 'crossing');
+        VR.engine.sendHome(roadNpc);
       });
       VR.TIPS.crossing = {
         title: '马路口的警示',
@@ -382,6 +386,7 @@
       });
       ctx.interact('charging', chargeNpc.n.group, new T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('充电棚', '电动车充电别离人太近', 'charging');
+        VR.engine.sendHome(chargeNpc);
       });
       VR.TIPS.charging = {
         title: '电动车充电处的警示',
@@ -399,6 +404,7 @@
       });
       ctx.interact('alleyTip', alleyNpc.n.group, new T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.warn('小巷子', '堆着杂物，灯也暗', 'alleyTip');
+        VR.engine.sendHome(alleyNpc);
       });
       VR.TIPS.alleyTip = {
         title: '小巷子的警示',
