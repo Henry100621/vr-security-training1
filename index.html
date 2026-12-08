@@ -41,8 +41,40 @@
     <p id="tipBody"></p>
     <p class="close">按 <b>E</b> 或 <b>Esc</b> 关闭</p>
   </aside>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="dialog" id="dialog" role="dialog" aria-modal="true">
+    <div class="dialog-box">
+      <p class="dlg-who" id="dlgWho"></p>
+      <p class="dlg-text" id="dlgText"></p>
+      <div class="dlg-meter" id="dlgMeter" hidden>
+        <span class="meter-label"></span>
+        <span class="meter-track"><span class="meter-fill" id="dlgMeterFill"></span></span>
+      </div>
+      <div class="dlg-choices" id="dlgChoices"></div>
+      <p class="dlg-hint">按 <b>1</b>–<b>9</b> 或点击选项</p>
+    </div>
+  </div>
+
+  <div class="fade" id="fade"></div>
+
+  <div class="gameover" id="gameover">
+    <div class="go-box">
+      <h2 class="go-title"></h2>
+      <p class="go-body"></p>
+      <button class="go-btn" type="button" onclick="location.reload()">重新开始</button>
+    </div>
+  </div>
 </main>
 
+<script src="js/engine.js"></script>
+<script src="js/dialogue.js"></script>
+<script src="js/scenes/station.js"></script>
+<script src="js/scenes/community.js"></script>
+<script src="js/scenes/town.js"></script>
+<script src="js/scenes/warehouse.js"></script>
+<script src="js/scenes/train.js"></script>
 <script src="js/app.js"></script>
 
 </body>

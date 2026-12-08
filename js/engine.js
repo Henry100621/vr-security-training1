@@ -1,0 +1,1093 @@
+/* ================================================================
+   共享引擎 —— 渲染器 / 玩家 / 碰撞 / NPC / 交互 / 场景切换
+   各个场景（js/scenes/*.js）只负责"摆东西"，共用这里的运行时。
+
+   零构建：普通 <script src> 引入，不用 ES module ——
+   file:// 下 ESM 会被 CORS 拦掉（origin 'null'）。
+   ================================================================ */
+(function (VR) {
+  'use strict';
+
+  var T = null;
+  var renderer, scene, camera, raycaster, controls, avatar;
+  var interactRoots = {};      // tipKey -> { group, focus(Vector3 局部), onInteract? }
+  var blockers = [];           // Box3 碰撞体
+  var occluders = [];          // Mesh，用于遮挡射线
+  var npcs = [];               // 场景里的 NPC
+  var rings = [];              // 头顶脉冲光环
+  var mode = 'first';          // 'first' | 'third'
+  var currentTarget = null;
+  var stage, tipBox, tipTitle, tipBody, statusEl, statusTx, modeBtn, reticle, hintEl;
+  var css3d, cssRoom, fadeEl;
+
+  var CEIL_H = 6.4;
+  var EYE_H  = 1.60;           // 成人眼高
+  var WALK = 3.0, RUN = 6.4;
+  var PLAYER_R = 0.34, PLAYER_H = 1.75;
+  var STEP_UP = 0.55;          // 可跨上的高度
+  var INTERACT_DIST = 2.0;     // 交互距离
+  var INTERACT_DOT = 0.62;     // 视线锥角余弦（约 52°）
+  var BOUNDS = { minX: -12.4, maxX: 12.4, minZ: -12.4, maxZ: 10.4 };
+
+  var player = { pos: null, vy: 0 };
+  var keys = {};
+  var locked = false;          // 对话中：锁住移动
+  var onFrame = null;          // 场景每帧回调
+
+  /* ---------- 舞台元素 ---------- */
+  function grabDom() {
+    stage    = document.getElementById('stage');
+    tipBox   = document.getElementById('tip');
+    tipTitle = document.getElementById('tipTitle');
+    tipBody  = document.getElementById('tipBody');
+    statusEl = document.getElementById('status');
+    statusTx = document.getElementById('statusText');
+    modeBtn  = document.getElementById('modeBtn');
+    reticle  = document.getElementById('reticle');
+    hintEl   = document.getElementById('hint');
+    css3d    = document.getElementById('css3d');
+    cssRoom  = document.getElementById('cssRoom');
+    fadeEl   = document.getElementById('fade');
+  }
+
+  /* ================================================================
+     材质
+     ================================================================ */
+  function mat(color, opts) {
+    opts = opts || {};
+    return new T.MeshLambertMaterial(Object.assign({ color: color }, opts));
+  }
+  var M = {};
+
+  function initMaterials() {
+    M = {
+      floor:  mat(0xcfcfc9),
+      grid:   new T.LineBasicMaterial({ color: 0xb4b4ac, transparent: true, opacity: 0.8 }),
+      wall:   mat(0xfbfaf7),
+      wallIn: mat(0xd0d0c8),
+      ceil:   mat(0xecece6),
+      lamp:   mat(0xfdfdfa),
+      trim:   mat(0xd9d9d2),
+      desk:   mat(0xe8e8e2),
+      metal:  mat(0xc9c9c2),
+      belt:   mat(0xb4543f),
+      leaf:   mat(0x94a48c),
+      pot:    mat(0xd2d2cb),
+      glass:  mat(0xeef4f6),
+      screen: mat(0x454b52),
+      skin:   mat(0x9aa0a8),
+      cloth:  mat(0x59636f),
+      cloth2: mat(0x6b7480),
+      panel:  mat(0xfdfdfc),
+      button: mat(0xb4543f),
+      ring:   new T.MeshBasicMaterial({ color: 0xb4543f, transparent: true, opacity: 0.55, side: T.DoubleSide }),
+      hot:    new T.MeshBasicMaterial({ color: 0xb4543f, transparent: true, opacity: 0.32, side: T.DoubleSide }),
+
+      /* ---------- 装饰与角色用色（低饱和，保持浅色克制的基调） ---------- */
+      signGreen:  mat(0x4f9d6a),
+      signGlow:   new T.MeshBasicMaterial({ color: 0x9fe0bd }),
+      caution:    mat(0xd7a648),
+      fire:       mat(0xbf4a3c),
+      navy:       mat(0x33475b),
+      navyLt:     mat(0x4d6a80),
+      teal:       mat(0x5b8a7c),
+      sand:       mat(0xbda886),
+      olive:      mat(0x87905f),
+      slate:      mat(0x6a7b92),
+      plum:       mat(0x8a7286),
+      terracotta: mat(0xb2745f),
+      wood:       mat(0x9c815f),
+      leafDeep:   mat(0x6f8659),
+      leafWarm:   mat(0x9aa877),
+      binBlue:    mat(0x4f7fa3),
+      binGreen:   mat(0x6b8f5c),
+      binGray:    mat(0x9a9a92),
+      led:        new T.MeshBasicMaterial({ color: 0x6fa8d0 }),
+      paper:      mat(0xf6f4ec),
+      hair:       mat(0x4a423b),
+      hair2:      mat(0x6b5c4c),
+      hair3:      mat(0x2f2a26),
+      shoe:       mat(0x3a3a38),
+
+      /* ---------- 户外 / 仓库 ---------- */
+      sky:        mat(0xd7e3ea),
+      grass:      mat(0x9fae8c),
+      asphalt:    mat(0x8d8d88),
+      ballast:    mat(0x9c948a),
+      steel:      mat(0xb8bcc0),
+      rust:       mat(0x8a6a52),
+      concrete:   mat(0xb0aea6),
+      brick:      mat(0x9c7f6c),
+      roof:       mat(0x6d6a63),
+      window2:    mat(0x9fb4bd),
+      water:      mat(0x7d9aa6),
+      dust:       mat(0x6e6459),
+      crate:      mat(0x9b8358),
+      dark:       mat(0x2b2a28)
+    };
+  }
+
+  /* ================================================================
+     几何工具
+     ================================================================ */
+  function box(w, h, d, m, x, y, z) {
+    var o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z);
+    scene.add(o);
+    return o;
+  }
+  /* 既是实体又登记为碰撞体 */
+  function solid(w, h, d, m, x, y, z, noBlock) {
+    var o = box(w, h, d, m, x, y, z);
+    if (!noBlock) {
+      o.updateMatrixWorld(true);
+      var b = new T.Box3().setFromObject(o);
+      blockers.push(b);
+      occluders.push(o);
+    }
+    return o;
+  }
+  function cyl(rt, rb, h, m, x, y, z, seg) {
+    var o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 20), m);
+    o.position.set(x, y, z); scene.add(o); return o;
+  }
+  function sphere(r, m, x, y, z, seg) {
+    var o = new T.Mesh(new T.SphereGeometry(r, seg || 18, seg || 14), m);
+    o.position.set(x, y, z); scene.add(o); return o;
+  }
+  function hotspot(x, z, r) {
+    var o = new T.Mesh(new T.RingGeometry(r, r + 0.14, 56), M.hot);
+    o.rotation.x = -Math.PI / 2; o.position.set(x, 0.015, z); scene.add(o); return o;
+  }
+  /* 成组摆放：把局部坐标的部件挂到一个 Group 上 */
+  function group(x, y, z, ry) {
+    var g = new T.Group();
+    g.position.set(x, y, z);
+    if (ry) g.rotation.y = ry;
+    scene.add(g);
+    return g;
+  }
+  function part(parent, w, h, d, m, x, y, z) {
+    var o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z); parent.add(o); return o;
+  }
+  function partCyl(parent, rt, rb, h, m, x, y, z, seg) {
+    var o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 16), m);
+    o.position.set(x, y, z); parent.add(o); return o;
+  }
+  function partSph(parent, r, m, x, y, z) {
+    var o = new T.Mesh(new T.SphereGeometry(r, 14, 10), m);
+    o.position.set(x, y, z); parent.add(o); return o;
+  }
+  /* 让整个 Group 参与碰撞（家具挡住玩家），但不进 occluders —— */
+  /* 否则家具会挡住射线，导致交互目标点不到 */
+  function blockGroup(g) {
+    g.updateMatrixWorld(true);
+    blockers.push(new T.Box3().setFromObject(g));
+    return g;
+  }
+
+  /* ================================================================
+     注册可交互对象
+     ================================================================ */
+  /* 材质在这里克隆，而不是集中在一个固定的循环里， */
+  /* 这样后面新增的可交互对象也能正常高亮 */
+  function registerInteract(key, g, focusLocal, onInteract) {
+    interactRoots[key] = { group: g, focus: focusLocal, onInteract: onInteract };
+    g.traverse(function (o) {
+      if (o.isMesh) { o.material = o.material.clone(); o.userData.tipKey = key; }
+    });
+  }
+
+  /* ================================================================
+     碰撞 / 重力 / 移动
+     ================================================================ */
+  function playerBox(x, y, z) {
+    var b = new T.Box3();
+    b.min.set(x - PLAYER_R, y + 0.06, z - PLAYER_R);
+    b.max.set(x + PLAYER_R, y + PLAYER_H, z + PLAYER_R);
+    return b;
+  }
+  /* 脚下的支撑面高度（0 = 地面，或某个可跨越的台面顶面） */
+  function supportAt(x, z, feetY) {
+    var g = 0;
+    for (var i = 0; i < blockers.length; i++) {
+      var b = blockers[i];
+      if (b.max.y <= feetY + 0.05) continue;
+      if (b.max.y > feetY + STEP_UP) continue;          // 太高，跨不上去
+      if (x > b.min.x - PLAYER_R && x < b.max.x + PLAYER_R &&
+          z > b.min.z - PLAYER_R && z < b.max.z + PLAYER_R) {
+        if (b.max.y > g) g = b.max.y;
+      }
+    }
+    return g;
+  }
+  /* 单轴移动 + 碰撞（分轴处理，撞墙时沿墙滑动） */
+  function moveAxis(dx, dz) {
+    var nx = player.pos.x + dx, nz = player.pos.z + dz;
+    if (nx < BOUNDS.minX) nx = BOUNDS.minX;
+    if (nx > BOUNDS.maxX) nx = BOUNDS.maxX;
+    if (nz < BOUNDS.minZ) nz = BOUNDS.minZ;
+    if (nz > BOUNDS.maxZ) nz = BOUNDS.maxZ;
+    var cand = playerBox(nx, player.pos.y, nz);
+    for (var i = 0; i < blockers.length; i++) {
+      if (cand.intersectsBox(blockers[i])) return;      // 撞上了，这一步不走
+    }
+    player.pos.x = nx; player.pos.z = nz;
+  }
+  /* NPC 也用同一套碰撞，免得走进墙里 */
+  /* 顺序很重要：先试斜向整体位移，撞到就退化成单轴 —— */
+  /* 这样 NPC 会沿着墙滑行，而不是一头撞在墙上不动 */
+  function npcMove(g, dx, dz, radius) {
+    var r = radius || 0.34;
+    var cand = new T.Box3();
+    function free(mx, mz) {
+      cand.min.set(g.position.x + mx - r, 0.06, g.position.z + mz - r);
+      cand.max.set(g.position.x + mx + r, 1.7, g.position.z + mz + r);
+      for (var i = 0; i < blockers.length; i++) {
+        if (cand.intersectsBox(blockers[i])) return false;
+      }
+      return true;
+    }
+    if (free(dx, dz)) { g.position.x += dx; g.position.z += dz; return; }
+    if (free(dx, 0)) { g.position.x += dx; return; }
+    if (free(0, dz)) { g.position.z += dz; return; }
+  }
+  /* 视线是否被墙挡住 —— 用来判断 NPC 能不能直接走到玩家身边 */
+  function hasLineOfSight(ax, az, bx, bz) {
+    var dir = new T.Vector3(bx - ax, 0, bz - az);
+    var len = dir.length();
+    if (len < 0.01) return true;
+    dir.normalize();
+    raycaster.set(new T.Vector3(ax, 1.2, az), dir);
+    raycaster.far = len - 0.4;
+    var hits = raycaster.intersectObjects(occluders, false);
+    return hits.length === 0;
+  }
+  function updatePlayer(dt) {
+    if (locked) { player.vy -= 24 * dt; player.pos.y += player.vy * dt;
+      if (player.pos.y < 0) { player.pos.y = 0; player.vy = 0; } return; }
+    var f = 0, s = 0;
+    if (keys.KeyW || keys.ArrowUp) f += 1;
+    if (keys.KeyS || keys.ArrowDown) f -= 1;
+    if (keys.KeyD || keys.ArrowRight) s += 1;
+    if (keys.KeyA || keys.ArrowLeft) s -= 1;
+    var yaw = controls.yaw;
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    var rx =  Math.cos(yaw), rz = -Math.sin(yaw);
+    var sp = (keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK;
+    var len = Math.hypot(f, s);
+    if (len > 0) {
+      f /= len; s /= len;
+      var dx = (fx * f + rx * s) * sp * dt;
+      var dz = (fz * f + rz * s) * sp * dt;
+      /* 分步移动：单步不超过 0.12m，低帧率下也不会穿墙 */
+      var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
+      for (var i = 0; i < steps; i++) {
+        moveAxis(dx / steps, 0);
+        moveAxis(0, dz / steps);
+      }
+    }
+    /* 重力 */
+    player.vy -= 24 * dt;
+    player.pos.y += player.vy * dt;
+    var g = supportAt(player.pos.x, player.pos.z, player.pos.y);
+    if (player.pos.y <= g) { player.pos.y = g; player.vy = 0; }
+  }
+
+  /* ================================================================
+     交互（距离 + 视线 + E）
+     ================================================================ */
+  function worldFocus(key) {
+    var e = interactRoots[key];
+    e.group.updateMatrixWorld(true);
+    return e.group.localToWorld(e.focus.clone());
+  }
+  function findTarget() {
+    var camPos = camera.position;
+    var dir = new T.Vector3();
+    camera.getWorldDirection(dir);
+    var best = null, bestD = INTERACT_DIST;
+    Object.keys(interactRoots).forEach(function (k) {
+      var e = interactRoots[k];
+      var c = worldFocus(k);
+      var d = c.distanceTo(camPos);
+      var maxD = e.dist || INTERACT_DIST;
+      if (d > maxD) return;
+      var to = c.clone().sub(camPos).normalize();
+      if (dir.dot(to) < INTERACT_DOT) return;            // 视线没对着
+      /* 遮挡检查：射线打到的东西如果比目标更近且不是目标本身，被挡住 */
+      var dist = c.clone().sub(camPos);
+      var len = dist.length();
+      raycaster.set(camPos, dist.clone().normalize());
+      raycaster.far = len - 0.15;
+      var hits = raycaster.intersectObjects(occluders, false);
+      if (hits.length) return;
+      best = k; bestD = d;
+    });
+    return best;
+  }
+  function setHighlight(key) {
+    Object.keys(interactRoots).forEach(function (k) {
+      interactRoots[k].group.traverse(function (o) {
+        if (o.isMesh && o.material && o.material.emissive) {
+          o.material.emissive.setHex(k === key ? 0x33383f : 0x000000);
+        }
+      });
+    });
+  }
+  function showTip(key) {
+    var t = VR.TIPS[key]; if (!t) return;
+    tipTitle.textContent = t.title;
+    tipBody.textContent = t.body;
+    tipBox.classList.add('show');
+  }
+  function hideTip() { tipBox.classList.remove('show'); }
+
+  /* ================================================================
+     相机 / 视角
+     ================================================================ */
+  function updateCamera() {
+    var yaw = controls.yaw;
+    if (mode === 'first') {
+      camera.position.set(player.pos.x, player.pos.y + EYE_H, player.pos.z);
+      controls.apply();
+      if (avatar) avatar.visible = false;
+    } else {
+      if (avatar) avatar.visible = true;
+      avatar.position.set(player.pos.x, player.pos.y, player.pos.z);
+      avatar.rotation.y = yaw;
+      var focus = new T.Vector3(player.pos.x, player.pos.y + 1.30, player.pos.z);
+      var back = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(3.6);
+      var want = focus.clone().add(back);
+      want.y = player.pos.y + 2.30 + controls.pitch * 0.7;
+      /* 相机不要穿墙：从焦点往目标位置采样，撞到障碍就停在最近的安全点 */
+      var dir = want.clone().sub(focus), steps = 10;
+      for (var i = 1; i <= steps; i++) {
+        var p = focus.clone().add(dir.clone().multiplyScalar(i / steps));
+        var hit = false;
+        for (var j = 0; j < blockers.length; j++) {
+          if (playerBox(p.x, p.y - 1.2, p.z).intersectsBox(blockers[j])) { hit = true; break; }
+        }
+        if (hit) { want = focus.clone().add(dir.clone().multiplyScalar((i - 1) / steps)); break; }
+      }
+      camera.position.copy(want);
+      camera.lookAt(focus);
+    }
+  }
+  /* 状态文案随「视角 + 是否锁定指针」一起变，两处都要用同一份 */
+  function refreshStatus() {
+    if (controls.isLocked) {
+      statusTx.textContent = (mode === 'first')
+        ? '第一人称 · WASD 移动 · 鼠标转头 · E 交互 · Esc 解锁'
+        : '第三人称 · WASD 移动 · 鼠标转头 · V 切第一人称';
+    } else {
+      statusTx.textContent = (mode === 'first')
+        ? '第一人称 · 点击画面锁定鼠标，WASD 移动，E 交互，V 切换视角'
+        : '第三人称 · 点击画面锁定鼠标，WASD 移动，V 切第一人称';
+    }
+  }
+  function setMode(m) {
+    mode = m;
+    modeBtn.textContent = (mode === 'first') ? '切换为第三人称' : '切换为第一人称';
+    if (reticle) reticle.style.display = (mode === 'first') ? 'block' : 'none';
+    if (mode === 'first') {
+      if (avatar) avatar.visible = false;
+      controls.pitch = Math.max(controls.minPitch, Math.min(controls.maxPitch, controls.pitch));
+    } else {
+      if (avatar) avatar.visible = true;
+      hideTip();
+    }
+    updateCamera();
+    refreshStatus();
+  }
+
+  /* ================================================================
+     PointerLockControls（内联实现，API 与 three.js 官方一致）
+     ================================================================ */
+  function makePointerLockControls(camera, dom) {
+    var self = {
+      camera: camera,
+      domElement: dom,
+      isLocked: false,
+      yaw: 0,
+      pitch: 0,
+      sensitivity: 0.0022,
+      minPitch: -1.30,
+      maxPitch: 1.30,
+      onLockChange: null
+    };
+    self._onMouseMove = function (e) {
+      if (!self.isLocked) return;
+      self.yaw   -= (e.movementX || 0) * self.sensitivity;
+      self.pitch -= (e.movementY || 0) * self.sensitivity;
+      if (self.pitch < self.minPitch) self.pitch = self.minPitch;
+      if (self.pitch > self.maxPitch) self.pitch = self.maxPitch;
+    };
+    self._onChange = function () {
+      self.isLocked = (document.pointerLockElement === self.domElement);
+      if (self.onLockChange) self.onLockChange(self.isLocked);
+    };
+    document.addEventListener('mousemove', self._onMouseMove);
+    document.addEventListener('pointerlockchange', self._onChange);
+    self.lock = function () {
+      try {
+        var p = self.domElement.requestPointerLock();
+        if (p && p.catch) p.catch(function () { /* 浏览器拒绝时忽略 */ });
+      } catch (e) { /* 刚按过 Esc 时浏览器会拒绝，忽略即可 */ }
+    };
+    self.unlock = function () { if (document.pointerLockElement) document.exitPointerLock(); };
+    self.apply = function () {
+      self.camera.rotation.order = 'YXZ';
+      self.camera.rotation.set(self.pitch, self.yaw, 0);
+    };
+    return self;
+  }
+
+  /* ================================================================
+     NPC
+     ================================================================ */
+  /* 造一个人：返回 group 和各部件引用，便于做动画
+     上半身（躯干 / 头 / 手臂）挂在 body 子组上，
+     这样坐姿时整体下移上半身、只弯腿，不用改每个部件的坐标 */
+  function makeNpc(opt) {
+    var g = new T.Group();
+    var body = new T.Group();
+    g.add(body);
+    var shirt = opt.shirt, pants = opt.pants || M.cloth2, skin = opt.skin || M.skin;
+
+    var torso = new T.Mesh(new T.CapsuleGeometry(0.30, 0.80, 6, 16), shirt);
+    torso.position.y = 1.12; body.add(torso);
+
+    var head = new T.Mesh(new T.SphereGeometry(0.195, 16, 12), skin);
+    head.position.y = 1.86; body.add(head);
+
+    /* 头发：半顶球，压在头顶 */
+    var hair = new T.Mesh(new T.SphereGeometry(0.202, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                          opt.hair || M.hair);
+    hair.position.y = 1.88; body.add(hair);
+
+    /* 手臂：pivot 放在肩部，才能绕肩摆动 */
+    var armL = new T.Group(); armL.position.set(-0.37, 1.44, 0); body.add(armL);
+    var armR = new T.Group(); armR.position.set( 0.37, 1.44, 0); body.add(armR);
+    var foreL = new T.Mesh(new T.CapsuleGeometry(0.093, 0.52, 4, 10), shirt);
+    foreL.position.y = -0.30; armL.add(foreL);
+    var foreR = new T.Mesh(new T.CapsuleGeometry(0.093, 0.52, 4, 10), shirt);
+    foreR.position.y = -0.30; armR.add(foreR);
+    var handL = new T.Mesh(new T.SphereGeometry(0.082, 10, 8), skin);
+    handL.position.y = -0.60; armL.add(handL);
+    var handR = new T.Mesh(new T.SphereGeometry(0.082, 10, 8), skin);
+    handR.position.y = -0.60; armR.add(handR);
+
+    /* 腿：胯 → 膝 → 小腿 → 脚，两段式，坐姿才能真的弯膝 */
+    var legL = new T.Group(); legL.position.set(-0.145, 0.80, 0); g.add(legL);
+    var legR = new T.Group(); legR.position.set( 0.145, 0.80, 0); g.add(legR);
+    var kneeL = new T.Group(); kneeL.position.y = -0.40; legL.add(kneeL);
+    var kneeR = new T.Group(); kneeR.position.y = -0.40; legR.add(kneeR);
+    var thighL = new T.Mesh(new T.CapsuleGeometry(0.112, 0.34, 4, 10), pants);
+    thighL.position.y = -0.20; legL.add(thighL);
+    var thighR = new T.Mesh(new T.CapsuleGeometry(0.112, 0.34, 4, 10), pants);
+    thighR.position.y = -0.20; legR.add(thighR);
+    var shinL = new T.Mesh(new T.CapsuleGeometry(0.098, 0.26, 4, 10), pants);
+    shinL.position.y = -0.18; kneeL.add(shinL);
+    var shinR = new T.Mesh(new T.CapsuleGeometry(0.098, 0.26, 4, 10), pants);
+    shinR.position.y = -0.18; kneeR.add(shinR);
+    var footL = new T.Mesh(new T.BoxGeometry(0.13, 0.09, 0.26), M.shoe);
+    footL.position.set(0, -0.36, 0.05); kneeL.add(footL);
+    var footR = new T.Mesh(new T.BoxGeometry(0.13, 0.09, 0.26), M.shoe);
+    footR.position.set(0, -0.36, 0.05); kneeR.add(footR);
+
+    /* 配件 */
+    if (opt.cap) {
+      var cap = new T.Mesh(new T.CylinderGeometry(0.205, 0.215, 0.10, 16), opt.cap);
+      cap.position.y = 2.02; body.add(cap);
+      var brim = new T.Mesh(new T.BoxGeometry(0.30, 0.026, 0.17), opt.cap);
+      brim.position.set(0, 1.975, 0.16); body.add(brim);
+    }
+    if (opt.badge) {
+      var bg = new T.Mesh(new T.BoxGeometry(0.075, 0.10, 0.02), M.paper);
+      bg.position.set(-0.13, 1.34, 0.29); body.add(bg);
+    }
+    if (opt.belt) {
+      var belt = new T.Mesh(new T.CylinderGeometry(0.315, 0.315, 0.09, 16), opt.belt);
+      belt.position.y = 0.80; body.add(belt);
+    }
+    if (opt.bag) {
+      var bag = new T.Mesh(new T.BoxGeometry(0.26, 0.32, 0.14), opt.bag);
+      bag.position.set(0, 1.06, -0.30); body.add(bag);
+    }
+    if (opt.apron) {
+      var ap = new T.Mesh(new T.BoxGeometry(0.40, 0.62, 0.05), opt.apron);
+      ap.position.set(0, 0.98, 0.28); body.add(ap);
+    }
+    if (opt.carry) {
+      /* 手里拎个袋子 */
+      var bagG = new T.Group(); bagG.position.set(0.40, 0.82, 0.12); body.add(bagG);
+      var bb = new T.Mesh(new T.BoxGeometry(0.22, 0.30, 0.16), opt.carry);
+      bb.position.y = -0.16; bagG.add(bb);
+    }
+    /* 手持物：刀 / 对讲机等，挂在右手 */
+    if (opt.hold) {
+      var holdG = new T.Group(); holdG.position.set(0.40, 0.80, 0.10); body.add(holdG);
+      var hb = new T.Mesh(new T.BoxGeometry(opt.hold.w || 0.06, opt.hold.h || 0.34, opt.hold.d || 0.02), opt.hold.m || M.steel);
+      hb.position.y = -(opt.hold.h || 0.34) / 2; holdG.add(hb);
+      opt.hold.group = holdG;
+    }
+    if (opt.scale) g.scale.setScalar(opt.scale);
+
+    return { group: g, body: body, head: head, armL: armL, armR: armR,
+             legL: legL, legR: legR, kneeL: kneeL, kneeR: kneeR,
+             foreL: foreL, foreR: foreR };
+  }
+
+  /* ---- 路点巡逻：沿一条折线来回走 ---- */
+  function makePatrol(opt) {
+    var npc = makeNpc(opt);
+    var path = opt.path;
+    npc.group.position.set(path[0][0], 0, path[0][1]);
+    scene.add(npc.group);
+    var o = {
+      n: npc, path: path, idx: 1, dir: 1,
+      speed: opt.speed || 0.9, phase: 0,
+      wait: 0, baseY: 0, kind: 'patrol'
+    };
+    npcs.push(o);
+    return o;
+  }
+
+  /* ---- 站桩 NPC ---- */
+  function makeStatic(opt) {
+    var npc = makeNpc(opt);
+    npc.group.position.set(opt.x, opt.y || 0, opt.z);
+    npc.group.rotation.y = opt.yaw || 0;
+    scene.add(npc.group);
+    var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'static',
+              phase: Math.random() * 6.28, sway: Math.random() * 6.28 };
+    npcs.push(o);
+    return o;
+  }
+
+  /* ---- 接近型 NPC：主动朝玩家走来，到近处停下 ---- */
+  /* 嫌疑人搭话、骗子引诱都用这个：他会自己凑过来，而不是等你走过去 */
+  /* route: 绕过隔断的路线（先走完路线，再直接走向玩家） */
+  function makeApproach(opt) {
+    var npc = makeNpc(opt);
+    npc.group.position.set(opt.x, opt.y || 0, opt.z);
+    npc.group.rotation.y = opt.yaw || 0;
+    scene.add(npc.group);
+    var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'approach',
+              speed: opt.speed || 0.75, stopAt: opt.stopAt || 2.2,
+              phase: Math.random() * 6.28, radius: opt.radius,
+              route: opt.route ? opt.route.slice() : null, ri: 0 };
+    npcs.push(o);
+    return o;
+  }
+
+  /* ---- 每帧更新 NPC ---- */
+  function updateNpcs(dt, now) {
+    for (var i = 0; i < npcs.length; i++) {
+      var o = npcs[i], n = o.n, g = n.group;
+
+      if (o.kind === 'chase') { updateChaser(o, dt); continue; }
+      if (o.kind === 'flee')  { updateFleer(o, dt); continue; }
+      if (o.kind === 'approach') { updateApproacher(o, dt); continue; }
+
+      if (o.path) {
+        /* 巡逻：朝下一个路点走 */
+        if (o.wait > 0) {
+          o.wait -= dt;
+          n.armL.rotation.x *= 0.85; n.armR.rotation.x *= 0.85;
+          n.legL.rotation.x *= 0.85; n.legR.rotation.x *= 0.85;
+          n.kneeL.rotation.x *= 0.85; n.kneeR.rotation.x *= 0.85;
+          continue;
+        }
+        var tgt = o.path[o.idx];
+        var dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z;
+        var dist = Math.hypot(dx, dz);
+        if (dist < 0.28) {
+          o.idx += o.dir;
+          if (o.idx >= o.path.length) { o.idx = o.path.length - 2; o.dir = -1; }
+          if (o.idx < 0) { o.idx = 1; o.dir = 1; }
+          o.wait = 0.9 + Math.random() * 1.4;   /* 到点停一下，像在张望 */
+          continue;
+        }
+        var step = Math.min(o.speed * dt, dist);
+        npcMove(g, dx / dist * step, dz / dist * step, o.radius);
+
+        /* 朝向：平滑转向移动方向（模型正面朝 +Z） */
+        var want = Math.atan2(dx, dz);
+        var cur = g.rotation.y;
+        var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        g.rotation.y = cur + diff * Math.min(1, dt * 4);
+
+        /* 走路摆动 */
+        o.phase += dt * o.speed * 5.2;
+        var sw = Math.sin(o.phase) * 0.55;
+        n.legL.rotation.x = sw;
+        n.legR.rotation.x = -sw;
+        /* 走路时膝盖保持伸直，只有摆到前面时才略微弯 */
+        n.kneeL.rotation.x = Math.max(0, sw) * 0.35;
+        n.kneeR.rotation.x = Math.max(0, -sw) * 0.35;
+        n.armL.rotation.x = -sw * 0.72;
+        n.armR.rotation.x = sw * 0.72;
+        g.position.y = o.baseY + Math.abs(Math.sin(o.phase)) * 0.022;   /* 轻微起伏 */
+      } else {
+        /* 站桩：呼吸 + 偶尔转头 */
+        o.phase += dt;
+        var br = Math.sin(o.phase * 1.5) * 0.012;
+        n.head.position.y = 1.86 + br;
+        g.position.y = o.baseY + br * 0.6;
+        o.sway += dt * 0.35;
+        var look = Math.sin(o.sway) * 0.30;
+        n.head.rotation.y = look;
+        n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.04;
+        n.armR.rotation.x = -Math.sin(o.phase * 1.2) * 0.04;
+      }
+    }
+  }
+
+  /* 追击型 NPC：朝目标追（不绕障，撞墙就贴着走） */
+  function updateChaser(o, dt) {
+    var n = o.n, g = n.group;
+    if (o.wait > 0) { o.wait -= dt; return; }
+    var tgt = o.target;
+    if (!tgt) return;
+    var dx = tgt.x - g.position.x, dz = tgt.z - g.position.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.01) return;
+    var step = Math.min(o.speed * dt, dist);
+    npcMove(g, dx / dist * step, dz / dist * step, o.radius || 0.34);
+    faceToward(g, dx, dz, dt, 5);
+    o.phase += dt * o.speed * 5.6;
+    var sw = Math.sin(o.phase) * 0.6;
+    n.legL.rotation.x = sw; n.legR.rotation.x = -sw;
+    n.kneeL.rotation.x = Math.max(0, sw) * 0.45;
+    n.kneeR.rotation.x = Math.max(0, -sw) * 0.45;
+    n.armL.rotation.x = -sw * 0.5; n.armR.rotation.x = sw * 0.5;
+  }
+
+  /* 朝某个方向转身（平滑） */
+  function faceToward(g, dx, dz, dt, rate) {
+    var want = Math.atan2(dx, dz);
+    var cur = g.rotation.y;
+    var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    g.rotation.y = cur + diff * Math.min(1, dt * (rate || 4));
+  }
+
+  /* 接近型 NPC：朝玩家走过来，靠近到一定距离就停下并看着玩家 */
+  function updateApproacher(o, dt) {
+    var n = o.n, g = n.group;
+    var p = player.pos;
+    var dx = p.x - g.position.x, dz = p.z - g.position.z;
+    var d = Math.hypot(dx, dz);
+    var stopAt = o.stopAt || 2.2;
+
+    /* 到了：站定，转身看着玩家 */
+    if (d < stopAt) {
+      faceToward(g, dx, dz, dt, 3);
+      o.phase += dt;
+      var br = Math.sin(o.phase * 1.6) * 0.012;
+      n.head.position.y = 1.86 + br;
+      n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.05;
+      n.armR.rotation.x = -Math.sin(o.phase * 1.2) * 0.05;
+      return;
+    }
+
+    /* 中间隔着墙就直着走不过去 —— 先沿路点绕过来 */
+    if (o.route && o.route.length) {
+      var rp = o.route[o.ri];
+      var rdx = rp[0] - g.position.x, rdz = rp[1] - g.position.z;
+      var rd = Math.hypot(rdx, rdz);
+      if (rd < 0.7) {
+        o.ri++;
+        if (o.ri >= o.route.length) {
+          o.route = null;          /* 绕过来了，开始直接走向玩家 */
+          o.ri = 0;
+        }
+      } else {
+        var rstep = Math.min(o.speed * dt, rd);
+        npcMove(g, rdx / rd * rstep, rdz / rd * rstep, o.radius || 0.34);
+        faceToward(g, rdx, rdz, dt, 3.5);
+        walkCycle(o, n, dt);
+        return;
+      }
+    }
+
+    /* 还是看不见玩家 —— 站着等他过来，别顶着墙 */
+    if (!hasLineOfSight(g.position.x, g.position.z, p.x, p.z)) {
+      faceToward(g, dx, dz, dt, 2);
+      o.phase += dt;
+      n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.04;
+      n.armR.rotation.x = -Math.sin(o.phase * 1.2) * 0.04;
+      return;
+    }
+
+    var step = Math.min(o.speed * dt, d - stopAt * 0.85);
+    npcMove(g, dx / d * step, dz / d * step, o.radius || 0.34);
+    faceToward(g, dx, dz, dt, 3.5);
+    walkCycle(o, n, dt);
+  }
+
+  /* 走路摆腿摆臂 */
+  function walkCycle(o, n, dt) {
+    o.phase += dt * o.speed * 5.0;
+    var sw = Math.sin(o.phase) * 0.42;
+    n.legL.rotation.x = sw; n.legR.rotation.x = -sw;
+    n.kneeL.rotation.x = Math.max(0, sw) * 0.3;
+    n.kneeR.rotation.x = Math.max(0, -sw) * 0.3;
+    n.armL.rotation.x = -sw * 0.6; n.armR.rotation.x = sw * 0.6;
+  }
+
+  /* 逃跑型 NPC：远离目标 */
+  function updateFleer(o, dt) {
+    var n = o.n, g = n.group;
+    if (o.wait > 0) { o.wait -= dt; return; }
+    var src = o.target;
+    if (!src) return;
+    var dx = g.position.x - src.x, dz = g.position.z - src.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.01) return;
+    var step = Math.min(o.speed * dt, dist);
+    npcMove(g, dx / dist * step, dz / dist * step, o.radius || 0.34);
+    var want = Math.atan2(-dx, -dz);
+    var cur = g.rotation.y;
+    var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    g.rotation.y = cur + diff * Math.min(1, dt * 5);
+    o.phase += dt * o.speed * 6.0;
+    var sw = Math.sin(o.phase) * 0.7;
+    n.legL.rotation.x = sw; n.legR.rotation.x = -sw;
+    n.armL.rotation.x = -sw * 0.6; n.armR.rotation.x = sw * 0.6;
+  }
+
+  /* ================================================================
+     场景管理
+     ================================================================ */
+  function disposeScene() {
+    /* 把旧场景的网格和材质释放掉，避免切场景时显存越涨越快 */
+    var kill = [];
+    scene.traverse(function (o) {
+      if (o.isMesh || o.isLine) kill.push(o);
+    });
+    kill.forEach(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        var mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+      }
+    });
+    while (scene.children.length) scene.remove(scene.children[0]);
+    blockers.length = 0;
+    occluders.length = 0;
+    npcs.length = 0;
+    rings.length = 0;
+    interactRoots = {};
+    currentTarget = null;
+  }
+
+  /* 切场景：淡出 → 重建 → 淡入 */
+  function loadScene(name, opts) {
+    opts = opts || {};
+    var def = VR.scenes[name];
+    if (!def) { console.warn('未知场景：' + name); return; }
+    VR.game.scene = name;
+
+    var build = function () {
+      disposeScene();
+      /* 换一套灯光参数 —— 室内 / 户外 / 仓库各不相同 */
+      applyLook(def.look);
+      VR.scenes[name].build(ctx);
+      /* 出生点 */
+      var sp = def.spawn || { x: 0, z: 6, yaw: 0 };
+      player.pos.set(sp.x, 0, sp.z);
+      player.vy = 0;
+      controls.yaw = sp.yaw || 0;
+      controls.pitch = 0;
+      if (avatar) { avatar.position.set(sp.x, 0, sp.z); scene.add(avatar); }
+      onFrame = def.update || null;
+      setMode('first');
+      statusEl.classList.add('live');
+      if (def.title) showBanner(def.title, def.subtitle);
+    };
+
+    if (opts.instant) { build(); return; }
+    fadeOut(opts.blackMs || 260, function () {
+      build();
+      fadeIn(opts.inMs || 320);
+    });
+  }
+
+  /* 灯光预设：室内 / 户外黄昏 / 仓库 */
+  function applyLook(look) {
+    look = look || {};
+    scene.background = new T.Color(look.bg != null ? look.bg : 0xeef0f1);
+    scene.fog = new T.Fog(look.fog != null ? look.fog : 0xeef0f1, look.fogNear || 30, look.fogFar || 72);
+    if (look.sun) {
+      scene.add(new T.AmbientLight(0xffffff, look.amb != null ? look.amb : 0.70));
+      scene.add(new T.HemisphereLight(0xffffff, 0xdadad4, look.hemi != null ? look.hemi : 0.26));
+      var key = new T.DirectionalLight(0xffffff, look.key != null ? look.key : 0.20);
+      key.position.set(8, 16, 10); scene.add(key);
+      var fill = new T.DirectionalLight(0xffffff, look.fill != null ? look.fill : 0.12);
+      fill.position.set(-10, 8, -8); scene.add(fill);
+    } else {
+      scene.add(new T.AmbientLight(0xffffff, 0.70));
+      scene.add(new T.HemisphereLight(0xffffff, 0xdadad4, 0.26));
+      var k2 = new T.DirectionalLight(0xffffff, 0.20);
+      k2.position.set(8, 16, 10); scene.add(k2);
+      var f2 = new T.DirectionalLight(0xffffff, 0.12);
+      f2.position.set(-10, 8, -8); scene.add(f2);
+    }
+  }
+
+  /* ---------- 淡入淡出 ---------- */
+  function fadeOut(ms, cb) {
+    if (!fadeEl) { if (cb) cb(); return; }
+    fadeEl.style.transitionDuration = ms + 'ms';
+    fadeEl.style.opacity = '1';
+    setTimeout(function () { if (cb) cb(); }, ms + 30);
+  }
+  function fadeIn(ms) {
+    if (!fadeEl) return;
+    fadeEl.style.transitionDuration = (ms || 320) + 'ms';
+    fadeEl.style.opacity = '0';
+  }
+
+  /* ---------- 场景标题横幅 ---------- */
+  function showBanner(title, sub) {
+    var el = document.getElementById('banner');
+    if (!el) return;
+    el.innerHTML = '<b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : '');
+    el.classList.add('show');
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  /* ================================================================
+     上下文：场景构建时拿到的工具集
+     ================================================================ */
+  var ctx = {
+    T: T, M: M,
+    ceilH: CEIL_H,
+    mat: mat,
+    box: box, solid: solid, cyl: cyl, sphere: sphere, hotspot: hotspot,
+    group: group, part: part, partCyl: partCyl, partSph: partSph,
+    blockGroup: blockGroup,
+    interact: registerInteract,
+    makeNpc: makeNpc, makePatrol: makePatrol, makeStatic: makeStatic,
+    makeApproach: makeApproach,
+    get player() { return player; },
+    get npcs() { return npcs; },
+    get camera() { return camera; },
+    get scene() { return scene; },
+    setBounds: function (b) { BOUNDS = b; },
+    ring: function (mesh) { rings.push(mesh); return mesh; }
+  };
+
+  /* ================================================================
+     初始化
+     ================================================================ */
+  function init() {
+    grabDom();
+    T = window.THREE;
+    ctx.T = T;
+    initMaterials();
+    ctx.M = M;
+
+    renderer = new T.WebGLRenderer({ ant: true, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0xeef0f1, 1);
+    renderer.domElement.setAttribute('aria-label', '安保 VR 实训场景');
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+    var canvas = renderer.domElement;
+
+    scene = new T.Scene();
+    camera = new T.PerspectiveCamera(58, 1, 0.05, 220);
+    raycaster = new T.Raycaster();
+    controls = makePointerLockControls(camera, canvas);
+
+    player.pos = new T.Vector3(0, 0, 8.4);
+
+    /* 玩家替身（第三人称显示） */
+    avatar = new T.Group();
+    var aBody = new T.Mesh(new T.CapsuleGeometry(0.30, 0.82, 6, 16), M.cloth2);
+    aBody.position.y = 1.16; avatar.add(aBody);
+    var aHead = new T.Mesh(new T.SphereGeometry(0.20, 18, 14), M.skin);
+    aHead.position.y = 1.92; avatar.add(aHead);
+    var aArmL = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), M.cloth);
+    aArmL.position.set(-0.40, 1.16, 0); avatar.add(aArmL);
+    var aArmR = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), M.cloth);
+    aArmR.position.set(0.40, 1.16, 0); avatar.add(aArmR);
+    var aLegL = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), M.pants);
+    aLegL.position.set(-0.16, 0.46, 0); avatar.add(aLegL);
+    var aLegR = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), M.pants);
+    aLegR.position.set(0.16, 0.46, 0); avatar.add(aLegR);
+    avatar.visible = false;
+    scene.add(avatar);
+
+    /* ---------- 输入 ---------- */
+    canvas.addEventListener('click', function () {
+      if (!locked && !controls.isLocked) controls.lock();
+    });
+    controls.onLockChange = function (lockedNow) {
+      canvas.classList.toggle('locked', lockedNow);
+      refreshStatus();
+    };
+    document.addEventListener('keydown', function (e) {
+      keys[e.code] = true;
+      if (e.code === 'KeyE') {
+        var t = currentTarget;
+        if (t) {
+          var e2 = interactRoots[t];
+          if (e2.onInteract) e2.onInteract(t);
+          else showTip(t);
+        } else hideTip();
+      }
+      if (e.code === 'KeyV') {
+        setMode(mode === 'first' ? 'third' : 'first');
+        if (mode === 'first' && !controls.isLocked) controls.lock();
+      }
+      if (e.code === 'Escape') hideTip();
+      if (['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) >= 0) {
+        e.preventDefault();
+      }
+    });
+    document.addEventListener('keyup', function (e) { keys[e.code] = false; });
+    window.addEventListener('blur', function () { keys = {}; });
+
+    /* ---------- 自适应 ---------- */
+    function resize() {
+      var w = stage.clientWidth, h = stage.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+    window.addEventListener('resize', resize);
+    resize();
+
+    /* ---------- 渲染循环 ---------- */
+    var last = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      var dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+
+      updatePlayer(dt);
+      updateNpcs(dt, now);
+      if (onFrame) onFrame(dt, now);
+      updateCamera();
+
+      /* 当前可交互目标 */
+      currentTarget = findTarget();
+      setHighlight(currentTarget);
+      reticle.classList.toggle('active', !!currentTarget);
+      if (currentTarget) {
+        var tn = VR.TIPS[currentTarget];
+        hintEl.innerHTML = '按 <b>E</b> 查看「' + (tn ? tn.title : currentTarget) + '」';
+        hintEl.classList.add('show');
+      } else {
+        hintEl.classList.remove('show');
+      }
+
+      for (var ri = 0; ri < rings.length; ri++) {
+        var r = rings[ri];
+        var s = 1 + Math.sin(now * 0.0022) * 0.07;
+        r.scale.set(s, s, s);
+        r.material.opacity = 0.42 + Math.sin(now * 0.0022) * 0.16;
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  }
+
+  /* ---------- 让 NPC 走到某个点（骗你走的时候用） ---------- */
+  /* route: 途经点，用来绕过隔断墙；不传就直着走 */
+  function walkNpcTo(npc, tx, tz) {
+    return new Promise(function (resolve) {
+      var g = npc.n ? npc.n.group : npc.group;
+      var route = (npc.route || []).slice();
+      var step = function () {
+        /* 先走途经点 */
+        var gx = tx, gz = tz;
+        if (route.length) {
+          gx = route[0][0]; gz = route[0][1];
+          if (Math.hypot(gx - g.position.x, gz - g.position.z) < 0.7) route.shift();
+        }
+        var dx = gx - g.position.x, dz = gz - g.position.z;
+        var d = Math.hypot(dx, dz);
+        if (d < 0.4 && !route.length) {
+          npc.kind = 'static';
+          npc.route = null;
+          resolve();
+          return;
+        }
+        if (d > 0.001) {
+          var s = Math.min(1.15 * 0.016, d);
+          npcMove(g, dx / d * s, dz / d * s, 0.34);
+          var want = Math.atan2(dx, dz);
+          var cur = g.rotation.y;
+          var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          g.rotation.y = cur + diff * 0.12;
+        }
+        setTimeout(step, 16);
+      };
+      step();
+    });
+  }
+
+  /* ---------- 等待 ---------- */
+  function sleep(ms) {
+    return new Promise(function (r) { setTimeout(r, ms); });
+  }
+
+  /* ---------- 游戏结束 ---------- */
+  function endGame(title, body) {
+    var el = document.getElementById('gameover');
+    if (!el) return;
+    el.querySelector('.go-title').textContent = title;
+    el.querySelector('.go-body').textContent = body;
+    el.classList.add('show');
+    locked = true;
+  }
+
+  /* ---------- 危险提示：横幅 + 提示面板 ---------- */
+  function warn(title, sub, tipKey) {
+    showBanner(title, sub);
+    if (tipKey) showTip(tipKey);
+  }
+
+  /* ---------- 对外接口 ---------- */
+  VR.engine = {
+    init: init,
+    ctx: ctx,
+    loadScene: loadScene,
+    fadeOut: fadeOut,
+    fadeIn: fadeIn,
+    showBanner: showBanner,
+    warn: warn,
+    walkNpcTo: walkNpcTo,
+    sleep: sleep,
+    endGame: endGame,
+    get T() { return T; },
+    get M() { return M; },
+    get player() { return player; },
+    get npcs() { return npcs; },
+    get interactRoots() { return interactRoots; },
+    get camera() { return camera; },
+    get scene() { return scene; },
+    get controls() { return controls; },
+    get mode() { return mode; },
+    setMode: setMode,
+    setLocked: function (v) { locked = v; },
+    get locked() { return locked; },
+    hideTip: hideTip,
+    showTip: showTip,
+    npcMove: npcMove,
+    makeNpc: makeNpc,
+    makePatrol: makePatrol,
+    makeStatic: makeStatic,
+    makeApproach: makeApproach,
+    registerInteract: registerInteract
+  };
+
+})(window.VR = window.VR || {});
