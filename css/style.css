@@ -208,4 +208,80 @@ h1{ font-size:17px; font-weight:600; letter-spacing:.01em; }
 .go-btn:hover{ background:#333; }
 .go-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
+/* ============================================================
+   玩家仓库栏（10 格）
+   ============================================================ */
+.inv-bar{
+  position:absolute; left:50%; bottom:16px; transform:translateX(-50%);
+  z-index:35; display:flex; gap:5px; align-items:flex-end;
+  padding:7px 9px; border-radius:12px;
+  background:rgba(253,253,252,.93); border:1px solid var(--rule);
+  box-shadow:var(--shadow);
+}
+.inv-slot{
+  position:relative; width:54px; height:54px; cursor:pointer;
+  border:1px solid var(--rule); border-radius:9px; background:#f4f3ef;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1px; padding:0; font:inherit; color:var(--ink-soft);
+  transition:border-color .15s ease, background .15s ease;
+}
+.inv-slot:hover{ border-color:#c9c9c1; background:#f0efe9; }
+.inv-slot.has{ background:#eef1ea; border-color:#cdd6c4; }
+.inv-slot.open{ border-color:var(--accent); background:#fff; box-shadow:0 0 0 2px rgba(180,84,63,.14); }
+.inv-slot:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.inv-key{
+  position:absolute; left:3px; top:2px; font-size:9.5px; color:var(--ink-mute);
+  line-height:1;
+}
+.inv-icon{ font-size:19px; line-height:1.1; }
+.inv-name{ font-size:9.5px; color:var(--ink-mute); max-width:50px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inv-hand{
+  width:54px; height:54px; border-radius:9px; border:1px dashed var(--accent);
+  background:rgba(180,84,63,.07);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  position:relative;
+}
+.inv-hand .inv-key{ color:var(--accent); }
+
+/* 打开的格子 */
+.slot-pop{
+  position:absolute; left:50%; bottom:84px; transform:translateX(-50%);
+  z-index:36; width:min(330px, 92%); padding:15px 17px;
+  background:var(--surface); border:1px solid var(--rule); border-radius:12px;
+  box-shadow:var(--shadow);
+}
+.slot-pop h3{ font-size:13px; font-weight:600; margin-bottom:7px; }
+.slot-desc{ font-size:13px; line-height:1.7; color:var(--ink-soft); }
+.slot-actions{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+.slot-actions button{
+  font:inherit; font-size:13px; cursor:pointer; padding:7px 14px;
+  border:1px solid var(--rule); border-radius:8px; background:#f6f5f1; color:var(--ink);
+}
+.slot-actions button:hover{ background:#eeede8; }
+.slot-actions button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+/* 手机 */
+.phone{
+  position:absolute; inset:0; z-index:45; display:flex;
+  align-items:center; justify-content:center; padding:24px;
+  background:rgba(28,28,26,.34);
+}
+.phone[hidden]{ display:none; }
+.phone-screen{
+  width:min(280px, 92%); padding:22px 20px 18px; text-align:center;
+  background:#23262b; color:#e8e8e4; border-radius:16px;
+  box-shadow:0 20px 50px rgba(0,0,0,.3);
+}
+.phone-name{ font-size:13px; color:#9a9a94; }
+.phone-contact{ font-size:12px; color:#9a9a94; margin-top:14px; }
+.phone-number{ font-size:30px; font-weight:600; margin-top:2px; letter-spacing:.02em; }
+.phone-number span{ display:block; font-size:11px; font-weight:400; color:#9a9a94; letter-spacing:0; }
+.phone-screen button{
+  margin-top:18px; width:100%; font:inherit; font-size:15px; cursor:pointer;
+  padding:12px; border:0; border-radius:11px; background:#c0392b; color:#fff;
+}
+.phone-screen button:disabled{ background:#5a5f66; cursor:default; }
+.phone-screen button:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+.phone-note{ margin-top:10px; font-size:11px; color:#787d84; }
+
 @media (prefers-reduced-motion:reduce){ .tip,.hint{ transition:none; } }

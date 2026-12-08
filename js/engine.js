@@ -33,6 +33,7 @@
   var keys = {};
   var locked = false;          // 对话中：锁住移动
   var onFrame = null;          // 场景每帧回调
+  var onUpdate = null;         // 全局每帧回调（app.js 的剧情逻辑）
 
   /* ---------- 舞台元素 ---------- */
   function grabDom() {
@@ -276,6 +277,9 @@
   }
   function updatePlayer(dt) {
     if (locked) { player.vy -= 24 * dt; player.pos.y += player.vy * dt;
+      if (player.pos.y < 0) { player.pos.y = 0; player.vy = 0; } return; }
+    /* 被绑住：站着不动 */
+    if (VR.game && VR.game.bound) { player.vy -= 24 * dt; player.pos.y += player.vy * dt;
       if (player.pos.y < 0) { player.pos.y = 0; player.vy = 0; } return; }
     var f = 0, s = 0;
     if (keys.KeyW || keys.ArrowUp) f += 1;
@@ -588,7 +592,8 @@
     var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'approach',
               speed: opt.speed || 0.75, stopAt: opt.stopAt || 1.7,
               phase: Math.random() * 6.28, radius: opt.radius,
-              route: opt.route ? opt.route.slice() : null, ri: 0 };
+              route: opt.route ? opt.route.slice() : null, ri: 0,
+              home: { x: opt.x, z: opt.z }, arrivedFor: 0 };
     npcs.push(o);
     return o;
   }
@@ -601,6 +606,7 @@
       if (o.kind === 'chase') { updateChaser(o, dt); continue; }
       if (o.kind === 'flee')  { updateFleer(o, dt); continue; }
       if (o.kind === 'approach') { updateApproacher(o, dt); continue; }
+      if (o.kind === 'returnHome') { updateReturnHome(o, dt); continue; }
 
       if (o.path) {
         /* 巡逻：朝下一个路点走 */
@@ -622,7 +628,8 @@
           continue;
         }
         var step = Math.min(o.speed * dt, dist);
-        npcMove(g, dx / dist * step, dz / dist * step, o.radius);
+        var n1 = norm2(dx, dz);
+        npcMove(g, n1.x * step, n1.z * step, o.radius);
 
         /* 朝向：平滑转向移动方向（模型正面朝 +Z） */
         var want = Math.atan2(dx, dz);
@@ -656,6 +663,24 @@
     }
   }
 
+  /* 回原位型 NPC：走回自己的岗位，然后变成站桩 */
+  function updateReturnHome(o, dt) {
+    var n = o.n, g = n.group;
+    if (!o.home) { o.kind = 'static'; return; }
+    var dx = o.home.x - g.position.x, dz = o.home.z - g.position.z;
+    var d = Math.hypot(dx, dz);
+    if (d < 0.35) {
+      o.kind = 'static';
+      g.position.x = o.home.x; g.position.z = o.home.z;
+      return;
+    }
+    var step = Math.min(o.speed * dt, d);
+    var nh = norm2(dx, dz);
+    npcMove(g, nh.x * step, nh.z * step, o.radius || 0.34);
+    faceToward(g, dx, dz, dt, 3);
+    walkCycle(o, n, dt);
+  }
+
   /* 追击型 NPC：朝目标追（不绕障，撞墙就贴着走） */
   function updateChaser(o, dt) {
     var n = o.n, g = n.group;
@@ -664,9 +689,10 @@
     if (!tgt) return;
     var dx = tgt.x - g.position.x, dz = tgt.z - g.position.z;
     var dist = Math.hypot(dx, dz);
-    if (dist < 0.01) return;
+    if (dist < 0.05) { faceToward(g, dx, dz, dt, 5); return; }   /* 已经贴上了，别除以 0 */
     var step = Math.min(o.speed * dt, dist);
-    npcMove(g, dx / dist * step, dz / dist * step, o.radius || 0.34);
+    var nf = norm2(dx, dz);
+    npcMove(g, nf.x * step, nf.z * step, o.radius || 0.34);
     faceToward(g, dx, dz, dt, 5);
     o.phase += dt * o.speed * 5.6;
     var sw = Math.sin(o.phase) * 0.6;
@@ -674,6 +700,13 @@
     n.kneeL.rotation.x = Math.max(0, sw) * 0.45;
     n.kneeR.rotation.x = Math.max(0, -sw) * 0.45;
     n.armL.rotation.x = -sw * 0.5; n.armR.rotation.x = sw * 0.5;
+  }
+
+  /* 归一化的方向向量 —— 长度为 0 时返回 0，避免除以 0 产生 NaN */
+  function norm2(dx, dz) {
+    var l = Math.hypot(dx, dz);
+    if (l < 1e-6) return { x: 0, z: 0, len: 0 };
+    return { x: dx / l, z: dz / l, len: l };
   }
 
   /* 朝某个方向转身（平滑） */
@@ -705,8 +738,16 @@
       n.head.position.y = 1.86 + br;
       n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.05;
       n.armR.rotation.x = -Math.sin(o.phase * 1.2) * 0.05;
+      /* 站太久了就回原位 —— 别一直黏着玩家 */
+      o.arrivedFor = (o.arrivedFor || 0) + dt;
+      if (o.arrivedFor > 12) {
+        o.arrivedFor = 0;
+        if (o.home) { o.kind = 'returnHome'; o.homeIdx = 0; }
+        else dismissNpc(o);
+      }
       return;
     }
+    o.arrivedFor = 0;
 
     /* 中间隔着墙就直着走不过去 —— 先沿路点绕过来 */
     if (o.route && o.route.length) {
@@ -721,7 +762,8 @@
         }
       } else {
         var rstep = Math.min(o.speed * dt, rd);
-        npcMove(g, rdx / rd * rstep, rdz / rd * rstep, o.radius || 0.34);
+        var nr = norm2(rdx, rdz);
+        npcMove(g, nr.x * rstep, nr.z * rstep, o.radius || 0.34);
         faceToward(g, rdx, rdz, dt, 3.5);
         walkCycle(o, n, dt);
         return;
@@ -733,7 +775,8 @@
       /* 但也别干等：如果离得不远，就朝玩家那边挪一点，贴着墙等 */
       var nudge = Math.min(o.speed * 0.4 * dt, d - stopAt * 0.9);
       if (nudge > 0) {
-        npcMove(g, dx / d * nudge, dz / d * nudge, o.radius || 0.34);
+        var nn = norm2(dx, dz);
+        npcMove(g, nn.x * nudge, nn.z * nudge, o.radius || 0.34);
       }
       faceToward(g, dx, dz, dt, 2);
       o.phase += dt;
@@ -743,7 +786,8 @@
     }
 
     var step = Math.min(o.speed * dt, d - stopAt * 0.85);
-    npcMove(g, dx / d * step, dz / d * step, o.radius || 0.34);
+    var n2 = norm2(dx, dz);
+    npcMove(g, n2.x * step, n2.z * step, o.radius || 0.34);
     faceToward(g, dx, dz, dt, 3.5);
     walkCycle(o, n, dt);
   }
@@ -766,9 +810,10 @@
     if (!src) return;
     var dx = g.position.x - src.x, dz = g.position.z - src.z;
     var dist = Math.hypot(dx, dz);
-    if (dist < 0.01) return;
+    if (dist < 0.05) { faceToward(g, -dx, -dz, dt, 5); return; }
     var step = Math.min(o.speed * dt, dist);
-    npcMove(g, dx / dist * step, dz / dist * step, o.radius || 0.34);
+    var nfl = norm2(dx, dz);
+    npcMove(g, nfl.x * step, nfl.z * step, o.radius || 0.34);
     var want = Math.atan2(-dx, -dz);
     var cur = g.rotation.y;
     var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -821,6 +866,12 @@
       VR.game.knifeTriggered = false;
       VR.game.luring = false;
       VR.game.incident = null;
+      VR.game.bound = false;
+      /* 警察是每个场景各有一个 —— 换场景就清掉上一个的 */
+      VR.game.police = null;
+      VR.game.hostages = null;
+      VR.game.bindRope = null;
+      VR.game.warehouseDone = false;
       VR.scenes[name].build(ctx);
       /* 出生点 */
       var sp = def.spawn || { x: 0, z: 6, yaw: 0 };
@@ -894,6 +945,7 @@
     T: T, M: M,
     ceilH: CEIL_H,
     mat: mat,
+    makeNpc: makeNpc,
     box: box, solid: solid, cyl: cyl, sphere: sphere, hotspot: hotspot,
     group: group, part: part, partCyl: partCyl, partSph: partSph,
     blockGroup: blockGroup,
@@ -1001,6 +1053,7 @@
       updatePlayer(dt);
       updateNpcs(dt, now);
       if (onFrame) onFrame(dt, now);
+      if (onUpdate) onUpdate(dt, now);
       updateCamera();
 
       /* 当前可交互目标 */
@@ -1049,7 +1102,8 @@
         }
         if (d > 0.001) {
           var s = Math.min(1.15 * 0.016, d);
-          npcMove(g, dx / d * s, dz / d * s, 0.34);
+          var nw = norm2(dx, dz);
+          npcMove(g, nw.x * s, nw.z * s, 0.34);
           var want = Math.atan2(dx, dz);
           var cur = g.rotation.y;
           var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -1082,6 +1136,18 @@
     if (tipKey) showTip(tipKey);
   }
 
+  /* ---------- 让某个 NPC 走开（不想一直跟着玩家） ---------- */
+  function dismissNpc(npc) {
+    if (!npc) return;
+    var rec = npcs.filter(function (o) { return o.n === npc.n || o === npc; })[0];
+    if (!rec) return;
+    /* 站到别处去，不再跟随 */
+    rec.kind = 'static';
+    rec.path = null;
+    rec.route = null;
+    rec.wait = 999;                  /* 别再动了 */
+  }
+
   /* ---------- 对外接口 ---------- */
   VR.engine = {
     init: init,
@@ -1094,6 +1160,8 @@
     walkNpcTo: walkNpcTo,
     sleep: sleep,
     endGame: endGame,
+    dismissNpc: dismissNpc,
+    onUpdate: function (fn) { onUpdate = fn; },
     get T() { return T; },
     get M() { return M; },
     get player() { return player; },

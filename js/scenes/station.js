@@ -494,6 +494,7 @@
       cap: ctx.M.navy, badge: true, belt: ctx.M.screen
     });
     VR.game.police = { x: 0.0, z: -2.2 };
+    VR.game.stationPolice = VR.game.police;
     ctx.hotspot(0.0, -2.2, 0.65);
     ctx.interact('police', police.n.group, new ctx.T.Vector3(0, 1.40, 0.18), function () {
       VR.onInteract('police');

@@ -3,18 +3,14 @@
    零构建：双击 index.html 即可打开，无依赖安装。
 
    文件分工：
-     js/engine.js    运行时：渲染器 / 玩家 / 碰撞 / NPC / 交互 / 场景切换
-     js/dialogue.js  对话框（分支选项）
-     js/scenes/*.js  各场景的内容
-     js/app.js       本文件：全局提示文案 + 危险 NPC 逻辑 + 启动
+     js/engine.js      运行时：渲染器 / 玩家 / 碰撞 / NPC / 交互 / 场景切换
+     js/inventory.js   玩家仓库栏（10 格）+ 手机
+     js/dialogue.js    对话框（分支选项）
+     js/app.js         本文件：提示文案 + 危险 NPC 逻辑 + 启动
+     js/scenes/*.js    各场景的内容
 
    · 3D 使用 Three.js UMD（three.min.js）从 CDN 引入，
      不用 ES module —— file:// 下 ESM 会被 CORS 拦掉。
-     同理，所有脚本都用普通 <script src> 引入而非 type="module"，
-     保证 file:// 下双击打开仍然能跑。
-   · 第一人称用 PointerLockControls（r148+ 已移除非模块版
-     examples/js，故在 engine.js 内联一份等价实现，API 一致）。
-   · 第三人称是独立的跟随相机，不复用指针锁相机的旋转。
    · 位移用 requestAnimationFrame 的 delta time 计算，帧率无关。
    · 碰撞用 Box3 包围盒判定，不引入物理引擎。
    ================================================================ */
@@ -55,31 +51,40 @@
       body: '记住离你最近的安全出口方向。被困时不要乘电梯，贴着疏散指示走楼梯，' +
             '到室外空旷处再报警。'
     },
-    door: {
-      title: '出站口',
-      body: '出站前先在站外看一眼地形：地铁口在哪、公交站在哪、' +
-            '回程的车什么时候来。别一出站门就跟着陌生人走。'
+    police: {
+      title: '警察',
+      body: '遇到持刀或被追赶时，第一件事就是跑到穿制服的警察身边，' +
+            '不要自己躲进角落，也不要试图夺刀。'
     },
-    trainBoard: {
-      title: '乘车须知',
-      body: '上车前记住三件事：这趟车到哪个站、下一站在哪、' +
-            '到站后从哪个门出。车门关的时候不要抢上抢下。'
+    trickster: {
+      title: '陌生叔叔',
+      body: '他说能带你出去，但真正的工作人员就在大厅里。' +
+            '不熟悉的成年人说"我认识这儿"的时候，要先找穿制服的人确认。'
     },
-    fence: {
-      title: '护栏',
-      body: '护栏是为了让你走人行通道、别走到铁轨上。' +
-            '不要翻越护栏，也不要为了拍照靠近轨道 —— ' +
-            '火车进站时人离轨道很近也很危险。'
+    knife: {
+      title: '持刀的人',
+      body: '有人拿着刀在靠近你 —— 不要靠近，不要试图夺刀。' +
+            '马上往有穿制服的警察的方向跑，' +
+            '边跑边大声呼救，让周围的人都看到。'
     },
     pond: {
-      title: '池塘边',
-      body: '水池边的地面通常很滑，边缘也可能没有护栏。' +
-            '不要翻越围栏、也不要往水里扔东西，更不要为捡玩具下水。'
+      title: '池塘边的警示',
+      body: '这个池塘看起来不深，但水下可能有青苔、淤泥和看不见的深坑，' +
+            '岸边也未必有护栏。翻越围栏、往水里扔东西、' +
+            '甚至为了捡一个球下水，都可能滑倒呛水。' +
+            '看到有人靠近水边，及时提醒一句；自己不去。'
     },
     balcony: {
-      title: '高层阳台',
-      body: '阳台的护栏不是用来攀爬的。不要把身体探出去、' +
-            '不要倚靠、不要往下扔东西，也不要在阳台上追逐打闹。'
+      title: '高层阳台的警示',
+      body: '阳台很高，护栏只是防止物品坠落的，不是用来让人踩的。' +
+            '把身体探出去、坐在栏杆上、往下扔东西，都可能失足坠落，' +
+            '楼下经过的人也会被砸伤。'
+    },
+    traffic: {
+      title: '路口的警示',
+      body: '小区门口车多、视线被车挡住。过马路先看两边，' +
+            '走人行横道，不要从车前面或车后面突然穿出来。' +
+            '司机开车门时也看不见你 —— 离停在路边的车远一点。'
     },
     neighbour: {
       title: '街坊邻居',
@@ -93,33 +98,56 @@
             '收快递、开门前先看一眼；晚上一个人走，' +
             '走有灯、有人的路。'
     },
+    fence: {
+      title: '护栏',
+      body: '护栏是为了让你走人行通道、别走到铁轨上。' +
+            '不要翻越护栏，也不要为了拍照靠近轨道 —— ' +
+            '火车进站时人离轨道很近也很危险。'
+    },
+    trainBoard: {
+      title: '乘车须知',
+      body: '上车前记住三件事：这趟车到哪个站、下一站在哪、' +
+            '到站后从哪个门出。车门关的时候不要抢上抢下。'
+    },
     warehouseNote: {
       title: '陌生的地方',
       body: '你到了一个不该来的地方。趁没人注意，' +
             '先看清出口在哪，然后原路返回 —— ' +
             '不要往深处走，不要碰任何东西。'
     },
-    police: {
-      title: '警察',
-      body: '遇到持刀或被追赶时，第一件事就是跑到穿制服的警察身边，' +
-            '不要自己躲进角落，也不要试图夺刀。' +
-            '跑到他面前，把你看到的特征说清楚。'
+    warehouseExit: {
+      title: '侧门',
+      body: '门没锁严，外面有光。出去以后先站在能看到人的地方，' +
+            '再想办法联系大人或报警。'
     },
-    trickster: {
-      title: '陌生叔叔',
-      body: '他说能带你出去，但真正的工作人员就在大厅里。' +
-            '不熟悉的成年人说"我认识这儿"的时候，要先找穿制服的人确认。'
+    townExit: {
+      title: '出镇',
+      body: '出镇的路只有一条，天黑前最好回家。' +
+            '走之前跟家里说一声要去哪、跟谁一起 —— 这不是小事。'
     },
-    knife: {
-      title: '持刀的人',
-      body: '有人拿着刀在靠近你 —— 不要靠近，不要试图夺刀。' +
-            '马上往有穿制服的警察的方向跑，' +
-            '边跑边大声呼救，让周围的人都看到。'
+    toStation: {
+      title: '进站口',
+      body: '进站前记住自己是从哪个门进来的、回程的车在哪个方向。' +
+            '在陌生的地方，先认路再往前走。'
     },
-    backHome: {
-      title: '回程',
-      body: '记住回去的路：出小区、穿过马路、进火车站。' +
-            '在陌生的地方，先记住自己是从哪个门进来的。'
+    backInside: {
+      title: '回到大厅',
+      body: '进站前记住自己是从哪个门进来的、回程的车在哪个方向。' +
+            '在陌生的地方，先认路再往前走。'
+    },
+    backToTown: {
+      title: '回镇上',
+      body: '走大路，不走田埂。夜里一个人不要抄近道。'
+    },
+    trainExit: {
+      title: '到站了',
+      body: '下车前先确认站名和车厢号，看清指示牌再走。' +
+            '不要跟着人流盲目挤，也不要在站台上跑。'
+    },
+    attendant: {
+      title: '乘务员',
+      body: '穿制服的乘务员是车上最值得信任的人。' +
+            '在车上拿不准的事 —— 坐过站、找不到路、有陌生人搭话 —— 都可以找他。'
     },
     carSign1: {
       title: '车厢标识',
@@ -130,38 +158,6 @@
       title: '车厢标识',
       body: '车厢号和方向牌贴在门边。' +
             '下车前对一下站名和车厢号，坐过站比走错门更麻烦。'
-    },
-    oldStair: {
-      title: '老式外挂楼梯的警示',
-      body: '这种外挂楼梯的扶手可能已经锈松，台阶也窄。' +
-            '不要扶着扶手跑、不要在楼梯上跳，也不要在这些地方打闹。' +
-            '看到小孩在上面玩，要提醒他慢慢走。'
-    },
-    junk: {
-      title: '堆放杂物的警示',
-      body: '旧家具和纸箱堆在楼道里，既容易绊倒，也挡住了消防通道 —— ' +
-            '着火的时候，消防员进不来，你也跑不掉。' +
-            '看到有人堆东西，可以提醒物业清理。'
-    },
-    trainExit: {
-      title: '到站了',
-      body: '下车前先确认站名和车厢号，看清指示牌再走。' +
-            '不要跟着人流盲目挤，也不要在站台上跑。'
-    },
-    toExterior: {
-      title: '出站口',
-      body: '出站前先在站外看一眼地形：地铁口在哪、公交站在哪、' +
-            '回程的车什么时候来。别一出站门就跟着陌生人走。'
-    },
-    backInside: {
-      title: '回到大厅',
-      body: '进站前记住自己是从哪个门进来的、回程的车在哪个方向。' +
-            '在陌生的地方，先认路再往前走。'
-    },
-    townSign: {
-      title: '青石巷小区',
-      body: '到了一个新的小区。先看看自己是从哪个门进来的、' +
-            '回去的路怎么走，再往里走。'
     }
   };
 
@@ -170,41 +166,37 @@
      ================================================================ */
   VR.game = {
     scene: 'station',
-    /* 危险事件：一旦发生，玩家要么逃脱，要么被抓 */
-    incident: null,
-    /* 场景内是否有警察（玩家要跑到警察身边才会获救） */
-    police: null,
-    /* 玩家被围住后的"冷静值"，累积到阈值才有机会被警察带走 */
-    calm: 0,
-    /* 玩家当前是否处于"被追逐"状态 */
+    incident: null,          // 'knife' | 'standoff' | 'warehouse'
+    police: null,            // { x, z } —— 玩家要跑到警察身边
+    calm: 0,                 // 冷静值
     chased: false,
-    /* 持刀者是否已经扑上来（距离足够近就被抓） */
     caught: false,
-    /* 骗子引诱中：玩家被"带走" */
-    luring: false,
-    /* 骗子要带的没人的角落 */
-    lureTarget: { x: -11.4, z: -10.6 }
+    luring: false,           // 骗子引诱中
+    bound: false,            // 被绑住，不能动
+    hostages: null,          // 仓库里被绑的人质
+    bindRope: null,          // 绑住玩家的绳子对象
+    policeCalled: false,     // 已经打过 110
+    policeEta: 0,            // 警察到达倒计时
+    phoneUsed: false,
+    lureTarget: { x: -11.4, z: -10.6 },
+    warehouseDone: false
   };
 
   /* ================================================================
      场景之间的往返
      ================================================================ */
-  /* 站内 → 站外的小区 */
   VR.goExterior = function () {
-    VR.game.scene = 'community';
     VR.engine.fadeOut(400, function () {
-      VR.engine.loadScene('community', { instant: true });
+      VR.engine.loadScene('town', { instant: true });
       VR.engine.fadeIn(400);
     });
   };
-  /* 站外 → 站内（回大厅） */
   VR.goStation = function () {
     VR.engine.fadeOut(400, function () {
       VR.engine.loadScene('station', { instant: true });
       VR.engine.fadeIn(400);
     });
   };
-  /* 上火车 → 车厢 */
   VR.boardTrain = function () {
     VR.engine.fadeOut(600, function () {
       VR.engine.loadScene('train', { instant: true });
@@ -217,7 +209,6 @@
      ================================================================ */
 
   /* ---- 骗子：搭话骗你跟着走 ---- */
-  /* 被骗走 → 黑屏 → 废弃仓库 */
   var tricksterLines = [
     {
       who: '陌生叔叔', tone: 'neutral',
@@ -242,12 +233,9 @@
       for (var i = 0; i < tricksterLines.length; i++) {
         var ans = await VR.dialogue.open(tricksterLines[i]);
         if (ans !== 'follow') {
-          VR.TIPS.trickster = {
-            title: '陌生叔叔',
-            body: '他说能带你出去，但真正的的工作人员就在大厅里。' +
-                  '不熟悉的成年人说"我认识这儿"的时候，要先找穿制服的人确认。'
-          };
           VR.engine.showBanner('你没有跟他走', '做得对 —— 先找穿制服的人确认');
+          /* 说完就走开，别一直跟着玩家 */
+          VR.engine.dismissNpc(npc);
           return;
         }
       }
@@ -255,23 +243,27 @@
       VR.game.luring = true;
       VR.engine.showBanner('他带你往里走', '跟着他走了……');
       await VR.engine.walkNpcTo(npc, VR.game.lureTarget.x, VR.game.lureTarget.z);
-      /* 黑屏 */
       await VR.engine.sleep(900);
       VR.engine.fadeOut(1100, function () {
+        /* 到了仓库：玩家是被绑着的（要在 loadScene 之后设，
+           因为切场景会重置这个状态） */
         VR.engine.loadScene('warehouse', { instant: true });
+        VR.game.bound = true;
+        VR.game.hostages = VR.game.hostages || [];
         VR.engine.fadeIn(700);
         VR.game.luring = false;
+        VR.engine.showBanner('你被带到了仓库', '双手被绑住了 —— 想办法脱身');
+        VR.startWarehouseScene();
       });
     })();
   }
 
   /* ---- 持刀者：概率很低，但很危险 ---- */
-  /* 必须跑到警察身边，警察才会行动 */
   function startKnife(npc) {
     VR.game.chased = true;
     VR.game.incident = 'knife';
     npc.kind = 'chase';
-    npc.route = null;            /* 不再绕路，直冲玩家 */
+    npc.route = null;
     npc.target = VR.engine.player.pos;
     /* 速度：比走路(3.0)快，但比玩家小跑(6.4)慢 —— 跑得掉 */
     npc.speed = 3.6;
@@ -279,7 +271,7 @@
     VR.engine.showBanner('有人掏出了刀', '快跑到穿制服的警察身边！');
   }
 
-  /* ---- 被抓住：围上来 → 警察到场 → 多轮对话决定结局 ---- */
+  /* ---- 被抓住：围上来 → 多轮对话决定结局 ---- */
   var standoffLines = [
     {
       who: '劫匪', tone: 'warn',
@@ -338,25 +330,194 @@
       calm += CALM_GAIN[ans] || 0;
     }
 
-    VR.engine.showBanner('', '');
     if (calm >= 6) {
       await VR.engine.sleep(600);
       VR.engine.showBanner('警察制服了劫匪', '你保持冷静、说清楚了，警察成功抓住了他');
-      VR.TIPS.standoff = {
-        title: '脱险了',
-        body: '你做得对：保持冷静、不激怒对方、记住特征，' +
-              '在警察面前把看到的说清楚。这些都是能救命的。'
-      };
     } else {
       await VR.engine.sleep(600);
       VR.engine.showBanner('游戏结束', '劫匪趁乱跑了，你还受了伤');
-      VR.TIPS.standoff = {
-        title: '游戏结束',
-        body: '遇到持刀的人，最要紧的是"跑到人多的地方"和"记住他的样子"。' +
-              '不要独自对抗，也不要和劫匪争辩 —— 先让自己安全。'
-      };
       VR.engine.endGame('游戏结束', '被劫匪围住时没能等到警察。' +
         '记住：先跑到有警察、有监控、人多的地方，再想办法。');
+    }
+  }
+
+  /* ================================================================
+     打电话报警 —— 警察赶来
+     ================================================================ */
+  VR.onCallPolice = function () {
+    if (VR.game.policeCalled) {
+      VR.engine.showBanner('已经打过电话了', '警察正在赶来 —— 往有光的地方跑');
+      return;
+    }
+    VR.game.policeCalled = true;
+    VR.game.phoneUsed = true;
+    VR.engine.showBanner('报警电话已接通', '警察正在赶来 —— 记住你的位置');
+    VR.game.policeEta = 14;          /* 秒 */
+  };
+
+  /* 在当前场景生成警察 */
+  function spawnPolice(x, z) {
+    var p = VR.engine.makeStatic({
+      x: x, z: z, yaw: 0,
+      shirt: VR.engine.M.navy, pants: VR.engine.M.navyLt, hair: VR.engine.M.hair3,
+      cap: VR.engine.M.navy, badge: true, belt: VR.engine.M.screen
+    });
+    VR.game.police = { x: x, z: z, npc: p };
+    return p;
+  }
+
+  /* ================================================================
+     仓库剧情
+     —— 玩家被绑着；用手机报警 → 警察赶来
+     —— 警察到了，劫匪会把你拖走 / 你不断挣脱
+     —— 只有跑到警察身边才结束；被劫匪抓住则进入选择对话
+     ================================================================ */
+  var warehouseLines = [
+    {
+      who: '陌生叔叔', tone: 'warn',
+      text: '别动。手机给我 —— 你爸妈不是让你别跟陌生人走吗？',
+      choices: [
+        { label: '（沉默，把手机藏到身后）', value: 'hide', hint: '拖延' },
+        { label: '你们要干什么！放开我！', value: 'shout', hint: '暴露手机' },
+        { label: '（假装听话，慢慢把手伸向口袋）', value: 'slow', hint: '争取时间' }
+      ]
+    },
+    {
+      who: '陌生叔叔', tone: 'warn',
+      text: '这里没人会来。这地方偏得很，你喊破喉咙也没用。',
+      choices: [
+        { label: '（大声喊"有人吗！救命！"）', value: 'shout', hint: '也许有人听见' },
+        { label: '（不出声，继续拖延）', value: 'slow', hint: '等机会' },
+        { label: '（说我把钱都给你）', value: 'yield', hint: '让他放松警惕' }
+      ]
+    }
+  ];
+
+  async function startWarehouseScene() {
+    VR.game.bound = true;
+    VR.game.hostages = VR.game.hostages || [];
+    VR.engine.showBanner('你被绑住了', '动不了 —— 用手机报警（第 1 格）');
+
+    /* 仓库里的对话：玩家可以选择怎么应对 */
+    for (var i = 0; i < warehouseLines.length; i++) {
+      var ans = await VR.dialogue.open({
+        who: warehouseLines[i].who, tone: warehouseLines[i].tone, text: warehouseLines[i].text,
+        choices: warehouseLines[i].choices
+      });
+      if (ans === 'shout') {
+        /* 喊叫 → 警察更可能及时到 */
+        VR.game.calm += 1;
+        VR.game.policeEta = Math.max(3, VR.game.policeEta - 6);
+      } else if (ans === 'slow' || ans === 'hide') {
+        VR.game.calm += 1;
+      } else {
+        VR.game.calm -= 1;
+      }
+    }
+    VR.engine.showBanner('想办法脱身', '按 1 打开仓库栏，用手机报警');
+  }
+
+  /* 仓库每帧：警察倒计时 / 追逐 / 结局 */
+  function updateWarehouse(dt) {
+    var g = VR.game;
+    if (g.warehouseDone) return;
+
+    var p = VR.engine.player.pos;
+    var trick = g.tricksterNpc;
+
+    /* 警察到达 */
+    if (g.policeCalled && g.policeEta > 0) {
+      g.policeEta -= dt;
+      if (g.policeEta <= 0 && !g.police) {
+        /* 警察从侧门进来 */
+        spawnPolice(7.0, -6.0);
+        g.bound = false;               /* 警察来了，绳子被割开 */
+        if (g.bindRope) g.bindRope.visible = false;
+        VR.engine.showBanner('警察到了！', '跑到警察身边去');
+      }
+    }
+
+    /* 警察到了之后，劫匪会扑向玩家 —— 玩家要摆脱他、跑到警察身边 */
+    if (g.police && trick && trick.kind !== 'chase' && trick.kind !== 'flee') {
+      trick.kind = 'chase';
+      trick.target = VR.engine.player.pos;
+      trick.speed = 3.2;
+      trick.wait = 0;
+    }
+
+    /* 玩家跑到警察身边 → 结束 */
+    if (g.police) {
+      var pd = Math.hypot(p.x - g.police.x, p.z - g.police.z);
+      if (pd < 2.4) {
+        g.warehouseDone = true;
+        if (trick) trick.kind = 'flee';
+        VR.engine.showBanner('警察制服了劫匪', '仓库里的人都被救了 —— 你也安全了');
+        VR.engine.endGame('你被救出来了',
+          '警察及时赶到，制服了劫匪，仓库里被绑的人也都得救了。' +
+          '记住：手机是保命的工具，记住 110；' +
+          '陌生人带你走的时候，先打电话。');
+        return;
+      }
+    }
+
+    /* 被劫匪抓住 → 选择对话，决定警察来不来得及 */
+    if (trick && trick.kind === 'chase' && !g.caught) {
+      var td = Math.hypot(p.x - trick.n.group.position.x, p.z - trick.n.group.position.z);
+      if (td < 1.5) {
+        g.caught = true;
+        warehouseCaught();
+      }
+    }
+  }
+
+  /* 被劫匪抓住后的对话 —— 结果取决于之前的表现 */
+  var caughtLines = [
+    {
+      who: '陌生叔叔', tone: 'warn',
+      text: '别挣扎了！警察？这里离警察局可有二十公里。',
+      choices: [
+        { label: '（假装认输，等他放松）', value: 'calm', hint: '冷静 +2' },
+        { label: '我已经报警了，他们马上就到！', value: 'shout', hint: '可能更快' },
+        { label: '（拼命喊）', value: 'shout', hint: '对抗 −2' }
+      ]
+    },
+    {
+      who: '陌生叔叔', tone: 'warn',
+      text: '你手机呢？刚才是不是偷偷报了警？',
+      choices: [
+        { label: '（说没有）', value: 'calm', hint: '冷静 +2' },
+        { label: '报了！你马上就会被抓！', value: 'shout', hint: '对抗 −2' },
+        { label: '（不说话）', value: 'calm', hint: '冷静 +2' }
+      ]
+    }
+  ];
+
+  async function warehouseCaught() {
+    var g = VR.game;
+    VR.engine.showBanner('你被抓住了', '他在问手机的事 —— 你的回答决定结局');
+    var calm = g.calm;
+    for (var i = 0; i < caughtLines.length; i++) {
+      var ans = await VR.dialogue.open({
+        who: caughtLines[i].who, tone: caughtLines[i].tone, text: caughtLines[i].text,
+        choices: caughtLines[i].choices,
+        meter: { label: '冷静值', value: Math.max(0, Math.min(1, calm / 6)) }
+      });
+      calm += CALM_GAIN[ans] || 0;
+    }
+    /* 结局：警察够不够近 + 冷静值够不够高 */
+    var near = g.police ? Math.hypot(VR.engine.player.pos.x - g.police.x,
+                                     VR.engine.player.pos.z - g.police.z) : 99;
+    if (calm >= 4 || near < 8) {
+      VR.engine.showBanner('警察冲了进来', '他们听到了喊声 —— 劫匪被制服了');
+      VR.engine.endGame('你被救出来了',
+        '你的冷静和喊声让警察及时赶到，劫匪被制服了。' +
+        '记住：被控制住的时候，保持冷静、记住特征、' +
+        '大声说出你看到的东西，比挣扎更有用。');
+    } else {
+      VR.engine.showBanner('游戏结束', '警察来的时候已经太晚了');
+      VR.engine.endGame('游戏结束',
+        '没人知道你在哪里。记住：进陌生的地方之前，' +
+        '先告诉大人你的位置，并且把 110 存在手机里。');
     }
   }
 
@@ -366,34 +527,32 @@
   VR.startTrickster = startTrickster;
   VR.startStandoff = startStandoff;
   VR.startKnife = startKnife;
+  VR.startWarehouseScene = startWarehouseScene;
+  VR.spawnPolice = spawnPolice;
 
   VR.onInteract = function (key) {
-    /* 骗子：对话把他引走 */
     if (key === 'trickster') {
       var npc = VR.game.tricksterNpc;
       if (npc) startTrickster(npc);
       return;
     }
-    /* 持刀者：靠近就开始追，同时给出提示 */
     if (key === 'knife') {
       VR.engine.showTip('knife');
       var k = VR.game.knifeNpc;
       if (k) startKnife(k);
       return;
     }
-    /* 警察：靠近就安全 */
     if (key === 'police') {
       VR.game.chased = false;
       VR.engine.showBanner('你跑到警察身边了', '警察冲向了持刀的人');
       VR.engine.showTip('police');
-      VR.TIPS.police = {
-        title: '警察',
-        body: '遇到持刀或被追赶时，跑到穿制服的警察身边，' +
-              '不要自己躲进角落，也不要试图夺刀。'
-      };
+      if (VR.game.knifeNpc) {
+        VR.game.knifeNpc.kind = 'flee';
+        VR.game.knifeNpc.target = VR.engine.player.pos;
+        VR.game.knifeNpc.wait = 0.2;
+      }
       return;
     }
-    /* 其余走默认提示 */
     VR.engine.showTip(key);
   };
 
@@ -428,7 +587,21 @@
 
   VR.startEngine = function () {
     VR.engine.init();
+    VR.inventory.init();
     VR.engine.loadScene('station', { instant: true });
+    /* 每帧检查：仓库剧情 / 警察倒计时 */
+    VR.engine.onUpdate(function (dt) {
+      if (VR.game.scene === 'warehouse') { updateWarehouse(dt); return; }
+      /* 其它场景：报警后警察赶来 */
+      if (VR.game.policeCalled && !VR.game.police) {
+        VR.game.policeEta -= dt;
+        if (VR.game.policeEta <= 0) {
+          var p = VR.engine.player.pos;
+          spawnPolice(p.x + 3.5, p.z + 3.5);
+          VR.engine.showBanner('警察赶到了', '他朝你走过来 —— 站到他身边');
+        }
+      }
+    });
   };
 
   /* Three.js 完全不可用时的纯 CSS 3D 降级版 */

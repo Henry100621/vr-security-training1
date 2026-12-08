@@ -78,5 +78,9 @@
     if (r) r(value);
   }
 
-  VR.dialogue = { open: open, close: close };
+  VR.dialogue = {
+    open: open,
+    close: close,
+    isOpen: function () { return !!resolveFn; }
+  };
 })(window.VR = window.VR || {});
