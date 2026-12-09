@@ -26,8 +26,8 @@
   var WALK = 3.0, RUN = 6.4;
   var PLAYER_R = 0.34, PLAYER_H = 1.75;
   var STEP_UP = 0.55;          // 可跨上的高度
-  var INTERACT_DIST = 2.0;     // 交互距离
-  var INTERACT_DOT = 0.62;     // 视线锥角余弦（约 52°）
+  var INTERACT_DIST = 2.5;     // 交互距离
+  var INTERACT_DOT = 0.50;     // 视线锥角余弦（约 60°）
   var BOUNDS = { minX: -12.4, maxX: 12.4, minZ: -12.4, maxZ: 10.4 };
 
   var player = { pos: null, vy: 0 };
@@ -994,6 +994,8 @@
       controls.yaw = sp.yaw || 0;
       controls.pitch = 0;
       if (avatar) { avatar.position.set(sp.x, 0, sp.z); scene.add(avatar); }
+      /* 切场景以后把装扮重新套一遍 */
+      if (VR.inventory && VR.inventory.applyOutfit) VR.inventory.applyOutfit();
       onFrame = def.update || null;
       setMode('first');
       statusEl.classList.add('live');
@@ -1124,6 +1126,90 @@
     return { kind: 'none' };
   }
 
+  /* ---------- 换装：头饰 / 上衣 / 裤子 / 鞋 / 首饰 ---------- */
+  var avatarParts = null;
+
+  function clearAccessory(key) {
+    if (!avatarParts || !avatarParts[key]) return;
+    if (avatarParts[key].parent) avatarParts[key].parent.remove(avatarParts[key]);
+    avatarParts[key] = null;
+  }
+
+  /* 按 shape 造一个小挂件 */
+  function makeAccessory(shape, color) {
+    var g = new T.Group();
+    var m = new T.MeshLambertMaterial({ color: color });
+    if (shape === 'cap') {
+      var dome = new T.Mesh(new T.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
+      dome.position.y = 2.02; g.add(dome);
+      var brim = new T.Mesh(new T.BoxGeometry(0.30, 0.03, 0.26), m);
+      brim.position.set(0, 2.03, 0.20); g.add(brim);
+    } else if (shape === 'helmet') {
+      var helm = new T.Mesh(new T.SphereGeometry(0.235, 16, 12), m);
+      helm.position.y = 1.95; g.add(helm);
+      var peak = new T.Mesh(new T.BoxGeometry(0.26, 0.03, 0.18), m);
+      peak.position.set(0, 1.90, 0.19); g.add(peak);
+    } else if (shape === 'beanie') {
+      var bn = new T.Mesh(new T.SphereGeometry(0.215, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), m);
+      bn.position.y = 1.98; g.add(bn);
+      var cuff = new T.Mesh(new T.CylinderGeometry(0.215, 0.215, 0.09, 16), m);
+      cuff.position.y = 1.90; g.add(cuff);
+    } else if (shape === 'necklace') {
+      var ring = new T.Mesh(new T.TorusGeometry(0.33, 0.024, 8, 22), m);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 1.52; g.add(ring);
+      var pend = new T.Mesh(new T.OctahedronGeometry(0.06), m);
+      pend.position.set(0, 1.42, 0.30); g.add(pend);
+    } else if (shape === 'earring') {
+      [-0.20, 0.20].forEach(function (ex) {
+        var ear = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), m);
+        ear.position.set(ex * 1.08, 1.86, 0.02); g.add(ear);
+      });
+    } else if (shape === 'watch') {
+      var w = new T.Mesh(new T.BoxGeometry(0.13, 0.10, 0.05), m);
+      w.position.set(0.40, 1.02, 0.05); g.add(w);
+    } else if (shape === 'scarf') {
+      var sc = new T.Mesh(new T.TorusGeometry(0.16, 0.055, 8, 16), m);
+      sc.rotation.x = Math.PI / 2; sc.position.y = 1.44; g.add(sc);
+    }
+    return g;
+  }
+
+  /* outfit = { head, top, bottom, shoes, jewel } —— 存的是物品 id */
+  function setOutfit(outfit) {
+    if (!avatarParts) return;
+    outfit = outfit || {};
+    function spec(id) {
+      if (!id || !VR.ITEMS || !VR.ITEMS[id]) return null;
+      return VR.ITEMS[id];
+    }
+    var topS = spec(outfit.top);
+    var botS = spec(outfit.bottom);
+    var shS = spec(outfit.shoes);
+    var headS = spec(outfit.head);
+    var jwS = spec(outfit.jewel);
+
+    for (var i = 0; i < avatarParts.top.length; i++) {
+      avatarParts.top[i].material.color.setHex(topS ? topS.color : 0x6b7480);
+    }
+    for (var j = 0; j < avatarParts.bottom.length; j++) {
+      avatarParts.bottom[j].material.color.setHex(botS ? botS.color : 0x59636f);
+    }
+    for (var k = 0; k < avatarParts.shoes.length; k++) {
+      avatarParts.shoes[k].material.color.setHex(shS ? shS.color : 0x3a3a38);
+      avatarParts.shoes[k].scale.y = shS && shS.tall ? 1.9 : 1;
+    }
+    clearAccessory('hat');
+    if (headS && headS.shape) {
+      avatarParts.hat = makeAccessory(headS.shape, headS.color || 0x444444);
+      avatar.add(avatarParts.hat);
+    }
+    clearAccessory('jewel');
+    if (jwS && jwS.shape) {
+      avatarParts.jewel = makeAccessory(jwS.shape, jwS.color || 0xd8a13c);
+      avatar.add(avatarParts.jewel);
+    }
+  }
+
   /* ---------- 挥工具的动画 ---------- */
   var swingMesh = null;
   function showSwing(icon) {
@@ -1219,20 +1305,34 @@
 
     player.pos = new T.Vector3(0, 0, 8.4);
 
-    /* 玩家替身（第三人称显示） */
+    /* 玩家替身（第三人称显示）
+       分成上衣 / 裤子 / 鞋 / 头饰 / 首饰几块，好让玩家换装 */
     avatar = new T.Group();
-    var aBody = new T.Mesh(new T.CapsuleGeometry(0.30, 0.82, 6, 16), M.cloth2);
+    var matTop = new T.MeshLambertMaterial({ color: 0x6b7480 });
+    var matBot = new T.MeshLambertMaterial({ color: 0x59636f });
+    var matShoe = new T.MeshLambertMaterial({ color: 0x3a3a38 });
+    var aBody = new T.Mesh(new T.CapsuleGeometry(0.30, 0.82, 6, 16), matTop);
     aBody.position.y = 1.16; avatar.add(aBody);
     var aHead = new T.Mesh(new T.SphereGeometry(0.20, 18, 14), M.skin);
     aHead.position.y = 1.92; avatar.add(aHead);
-    var aArmL = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), M.cloth);
+    var aArmL = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), matTop);
     aArmL.position.set(-0.40, 1.16, 0); avatar.add(aArmL);
-    var aArmR = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), M.cloth);
+    var aArmR = new T.Mesh(new T.CapsuleGeometry(0.10, 0.56, 4, 10), matTop);
     aArmR.position.set(0.40, 1.16, 0); avatar.add(aArmR);
-    var aLegL = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), M.pants);
+    var aLegL = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), matBot);
     aLegL.position.set(-0.16, 0.46, 0); avatar.add(aLegL);
-    var aLegR = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), M.pants);
+    var aLegR = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), matBot);
     aLegR.position.set(0.16, 0.46, 0); avatar.add(aLegR);
+    /* 鞋 */
+    var aShoeL = new T.Mesh(new T.BoxGeometry(0.24, 0.17, 0.38), matShoe);
+    aShoeL.position.set(-0.17, 0.09, 0.07); avatar.add(aShoeL);
+    var aShoeR = new T.Mesh(new T.BoxGeometry(0.24, 0.17, 0.38), matShoe);
+    aShoeR.position.set(0.17, 0.09, 0.07); avatar.add(aShoeR);
+    avatarParts = {
+      top: [aBody, aArmL, aArmR], bottom: [aLegL, aLegR],
+      shoes: [aShoeL, aShoeR], head: aHead,
+      hat: null, jewel: null
+    };
     /* 头顶的饥饿度条 —— 第三人称时能直接看见自己饿不饿 */
     hungerPips3D = [];
     var hungerBar = new T.Group();
@@ -1437,6 +1537,7 @@
     setMode: setMode,
     setDaylight: setDaylight,
     showSwing: showSwing,
+    setOutfit: setOutfit,
     swingHit: swingHit,
     registerBreakable: registerBreakable,
     breakables: function () { return breakables; },

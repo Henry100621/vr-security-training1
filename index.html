@@ -33,6 +33,7 @@
       <span class="hud-phase" id="hudPhase">白天</span>
     </div>
     <div class="hud-clockbar"><span id="hudClockFill"></span></div>
+    <button class="hud-btn" id="outfitBtn" type="button">装扮 <b>C</b></button>
   </div>
 
   <!-- 玩家上方：饥饿度 -->
@@ -121,6 +122,17 @@
       <p class="panel-sub">多余的东西放这儿，丢了也不心疼</p>
       <div class="panel-list" id="storeList"></div>
       <button type="button" class="panel-close" id="storeClose">关上（Esc）</button>
+    </div>
+  </div>
+
+  <!-- 装扮（头饰 / 衣服 / 裤子 / 鞋 / 首饰） -->
+  <div class="panel" id="outfitPanel" hidden>
+    <div class="panel-box">
+      <h3>我的装扮</h3>
+      <p class="panel-sub">头饰 · 衣服 · 裤子 · 鞋 · 首饰 —— 别人（和第三人称）都看得见</p>
+      <div class="outfit-slots" id="outfitSlots"></div>
+      <div class="panel-list" id="outfitList"></div>
+      <button type="button" class="panel-close" id="outfitClose">关上（Esc）</button>
     </div>
   </div>
 

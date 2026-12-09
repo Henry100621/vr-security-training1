@@ -14,6 +14,17 @@
   var storeCap = 0;
   var hand = null;       // 拿在手上的物品
   var selected = -1;     // 当前打开的格子
+  /* 装扮：头饰 / 衣服 / 裤子 / 鞋 / 首饰 */
+  var WEAR_SLOTS = [
+    { key: 'head',   name: '头饰' },
+    { key: 'top',    name: '衣服' },
+    { key: 'bottom', name: '裤子' },
+    { key: 'shoes',  name: '鞋' },
+    { key: 'jewel',  name: '首饰' }
+  ];
+  var outfit = { head: null, top: null, bottom: null, shoes: null, jewel: null };
+  var outfitSel = 'head';
+  var outfitPanel, outfitSlotsEl, outfitListEl, outfitClose;
   var barEl, popEl, popTitle, popBody, phoneEl, phoneCall;
   var onChange = null;   /* 外部（商店界面）用：格子变了就刷新 */
 
@@ -57,6 +68,13 @@
     popBody   = document.getElementById('slotBody');
     phoneEl   = document.getElementById('phonePanel');
     phoneCall = document.getElementById('phoneCall');
+    outfitPanel  = document.getElementById('outfitPanel');
+    outfitSlotsEl= document.getElementById('outfitSlots');
+    outfitListEl = document.getElementById('outfitList');
+    outfitClose  = document.getElementById('outfitClose');
+    if (outfitClose) outfitClose.addEventListener('click', closeOutfit);
+    var ob = document.getElementById('outfitBtn');
+    if (ob) ob.addEventListener('click', function (e) { e.stopPropagation(); openOutfit(); });
   }
 
   /* ---------- 画仓库栏 ---------- */
@@ -195,10 +213,107 @@
     else if (e.code === 'Digit8') idx = 7;
     else if (e.code === 'Digit9') idx = 8;
     else if (e.code === 'Digit0') idx = 9;
+    if (e.code === 'KeyC' && !VR.ui.isOpen()) {
+      e.preventDefault();
+      if (outfitPanel && !outfitPanel.hidden) closeOutfit();
+      else openOutfit();
+      return;
+    }
     if (idx === null) return;
     e.preventDefault();
     if (selected === idx) closeSlot();
     else openSlot(idx);
+  }
+
+  /* ================================================================
+     装扮栏
+     ================================================================ */
+  function openOutfit() {
+    if (!outfitPanel) return;
+    outfitPanel.hidden = false;
+    if (VR.ui && VR.ui.setOpen) VR.ui.setOpen('outfit', true);
+    renderOutfit();
+  }
+  function closeOutfit() {
+    if (outfitPanel) outfitPanel.hidden = true;
+    if (VR.ui && VR.ui.setOpen) VR.ui.setOpen('outfit', false);
+  }
+
+  function renderOutfit() {
+    if (!outfitSlotsEl || !outfitListEl) return;
+    /* 五个格子 */
+    outfitSlotsEl.innerHTML = '';
+    for (var i = 0; i < WEAR_SLOTS.length; i++) {
+      (function (sl) {
+        var it = outfit[sl.key] ? item(outfit[sl.key]) : null;
+        var cell = document.createElement('div');
+        cell.className = 'outfit-slot' + (outfitSel === sl.key ? ' on' : '');
+        cell.innerHTML = '<span class="ico">' + (it ? it.icon : '·') + '</span>' +
+                         '<span class="nm">' + (it ? it.name : '空') + '</span>' +
+                         '<span class="kind">' + sl.name + '</span>';
+        cell.addEventListener('click', function () { outfitSel = sl.key; renderOutfit(); });
+        outfitSlotsEl.appendChild(cell);
+      })(WEAR_SLOTS[i]);
+    }
+
+    /* 能装到这个部位的东西 */
+    outfitListEl.innerHTML = '';
+    var cur = outfit[outfitSel];
+    if (cur) {
+      var row0 = document.createElement('div');
+      row0.className = 'panel-row';
+      row0.innerHTML = '<span class="ico">✖</span><span class="nm">脱下来</span><span class="pr"></span>';
+      var b0 = document.createElement('button');
+      b0.type = 'button'; b0.textContent = '取下';
+      b0.addEventListener('click', function () { equip(outfitSel, null); });
+      row0.appendChild(b0);
+      outfitListEl.appendChild(row0);
+    }
+    var any = false;
+    for (var j = 0; j < slots.length; j++) {
+      (function (idx) {
+        var it = slots[idx];
+        if (!it) return;
+        var d = VR.ITEMS[it.id];
+        if (!d || !d.wear) return;
+        if (d.wear !== outfitSel) return;
+        any = true;
+        var row = document.createElement('div');
+        row.className = 'panel-row';
+        row.innerHTML = '<span class="ico">' + it.icon + '</span>' +
+                        '<span class="nm">' + it.name + ' <small>' + it.desc + '</small></span>' +
+                        '<span class="pr">¥' + it.value + '</span>';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = (cur === it.id) ? '穿着' : '穿上';
+        b.addEventListener('click', function () { equip(outfitSel, it.id); });
+        row.appendChild(b);
+        outfitListEl.appendChild(row);
+      })(j);
+    }
+    if (!any && !cur) {
+      outfitListEl.innerHTML = '<p class="panel-empty">你还没有能穿这个部位的东西。' +
+        '服装店和珠宝店有卖。</p>';
+    }
+  }
+
+  /* 穿上 / 脱下 */
+  function equip(slotKey, itemId) {
+    if (!slotKey) return;
+    /* 同一件只能穿一个地方 —— 先脱掉原来那件 */
+    for (var i = 0; i < WEAR_SLOTS.length; i++) {
+      var sl = WEAR_SLOTS[i];
+      if (outfit[sl.key] && itemId && outfit[sl.key] === itemId && sl.key !== slotKey) {
+        outfit[sl.key] = null;
+      }
+    }
+    outfit[slotKey] = itemId || null;
+    applyOutfit();
+    renderOutfit();
+  }
+
+  function applyOutfit() {
+    if (VR.engine && VR.engine.setOutfit) VR.engine.setOutfit(outfit);
   }
 
   /* ================================================================
@@ -307,7 +422,13 @@
     putInStore: putInStore,
     takeFromStore: takeFromStore,
     mostValuable: mostValuable,
-    onChange: function (fn) { onChange = fn; }
+    onChange: function (fn) { onChange = fn; },
+    outfit: function () { return outfit; },
+    wearSlots: WEAR_SLOTS,
+    equip: equip,
+    applyOutfit: applyOutfit,
+    openOutfit: openOutfit,
+    closeOutfit: closeOutfit
   };
 
 })(window.VR = window.VR || {});

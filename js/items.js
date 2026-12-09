@@ -43,6 +43,7 @@
     ring:   { name: '素银戒指',   icon: '💍', value: 900,
               desc: '一枚素银戒指。' },
     necklace: { name: '珍珠项链', icon: '📿', value: 5200,
+              wear: 'jewel', shape: 'necklace', color: 0xf0e6d2,
               desc: '一串小珍珠，戴着很凉。' },
     gem:    { name: '翡翠吊坠',   icon: '💎', value: 12000,
               desc: '一块水头很好的翡翠 —— 最值钱的东西，也是最容易被盯上的。' },
@@ -63,7 +64,43 @@
 
     /* 贵重 */
     watch:  { name: '机械表',     icon: '⌚', value: 3400,
-              desc: '走得准的老机械表。' }
+              wear: 'jewel', shape: 'watch', color: 0xd8a13c,
+              desc: '走得准的老机械表，戴在手上。' },
+
+    /* ---------- 装饰品（五个部位：头饰/衣服/裤子/鞋/首饰） ---------- */
+    cap:    { name: '棒球帽',     icon: '🧢', value: 120,
+              wear: 'head', shape: 'cap', color: 0xc0392b,
+              desc: '压低的棒球帽。' },
+    helmet: { name: '头盔',       icon: '⛑', value: 260,
+              wear: 'head', shape: 'helmet', color: 0xe8e8e4,
+              desc: '骑车戴的头盔 —— 戴上别摘。' },
+    beanie: { name: '毛线帽',     icon: '🎿', value: 95,
+              wear: 'head', shape: 'beanie', color: 0x87905f,
+              desc: '冬天戴的毛线帽。' },
+    tshirt: { name: '白 T 恤',    icon: '👕', value: 80,
+              wear: 'top', color: 0x9fb4bd,
+              desc: '一件普通的白 T 恤。' },
+    jacket: { name: '夹克',       icon: '🧥', value: 340,
+              wear: 'top', color: 0x4f7fa3,
+              desc: '深蓝色夹克，挡风。' },
+    jeans:  { name: '牛仔裤',     icon: '👖', value: 210,
+              wear: 'bottom', color: 0x33475b,
+              desc: '结实的牛仔裤。' },
+    sweat:  { name: '运动裤',     icon: '👖', value: 150,
+              wear: 'bottom', color: 0x59636f,
+              desc: '宽松的运动裤。' },
+    sneaker:{ name: '球鞋',       icon: '👟', value: 280,
+              wear: 'shoes', color: 0xf0f0ea,
+              desc: '跑起来很轻的球鞋。' },
+    boots:  { name: '短靴',       icon: '🥾', value: 420,
+              wear: 'shoes', color: 0x5a4632, tall: true,
+              desc: '厚底的短靴。' },
+    earring:{ name: '小耳环',     icon: '💎', value: 880,
+              wear: 'jewel', shape: 'earring', color: 0xd8a13c,
+              desc: '一对小耳环。' },
+    scarf:  { name: '围巾',       icon: '🧣', value: 140,
+              wear: 'jewel', shape: 'scarf', color: 0xb2745f,
+              desc: '一条厚围巾。' }
   };
 
   /* ---------- 店铺 ---------- */
@@ -131,6 +168,13 @@
       items: ['knife', 'hammer', 'crowbar', 'axe', 'lock'],
       wages: [70, 105], hire: true, shift: 8, sign: 0x8a6a4a,
       shift: 7, desc: '斧头、小刀、锤子、撬棍 —— 都能在"使用"里挥一下。'
+    },
+    cloth: {
+      name: '服装店', kind: 'shop', owner: '老板娘',
+      items: ['cap', 'beanie', 'tshirt', 'jacket', 'jeans', 'sweat',
+              'sneaker', 'boots', 'scarf', 'earring', 'necklace'],
+      wages: [55, 85], hire: true, shift: 7, sign: 0xb08fc0,
+      desc: '帽子、衣服、裤子、鞋、首饰 —— 买回去可以穿在身上。'
     },
     home: {
       name: '自己家', kind: 'house', owner: '',

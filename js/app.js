@@ -756,7 +756,8 @@
      ================================================================ */
   VR.enterInterior = function (id) {
     VR.game.interiorId = id;
-    VR.game.interiorFrom = 'town';
+    /* 记住是从哪儿进来的 —— 出店要回到那家店门口 */
+    VR.game.interiorFrom = (VR.game.shopDoors && VR.game.shopDoors[id]) || null;
     if (id === 'home') {
       var h = VR.game.house;
       VR.inventory.setStoreCap(h ? h.slots : 5);
@@ -767,10 +768,15 @@
     });
   };
 
+  /* 出店：回到你进去的那家店的门口（不是每次都回街口） */
   VR.leaveInterior = function () {
     VR.game.interiorId = null;
+    var door = VR.game.interiorFrom;
+    var spawn = door
+      ? { x: door.x, z: door.z, yaw: door.yaw }
+      : { x: 0, z: 24.0, yaw: 0 };
     VR.engine.fadeOut(320, function () {
-      VR.engine.loadScene('town', { instant: true, spawn: { x: 0, z: 24.0, yaw: 0 } });
+      VR.engine.loadScene('town', { instant: true, spawn: spawn });
       VR.engine.fadeIn(320);
     });
   };

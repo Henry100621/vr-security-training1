@@ -21,6 +21,7 @@
     { id: 'office',  z: -42, sign: 0x6a7b92 }
   ];
   var EAST = [
+    { id: 'cloth',   z: 23.5, sign: 0xb08fc0, w: 9 },
     { id: 'antique', z: 13,  sign: 0x9c7f6c },
     { id: 'bookshop',z: 2,   sign: 0x87905f },
     { id: 'fruit',   z: -9,  sign: 0x6b8f5c },
@@ -152,9 +153,16 @@
             var ry = side < 0 ? -Math.PI / 2 : Math.PI / 2;
             var gx = side < 0 ? -12 : 12;
             var front = P.shopfront(ctx, {
-              x: gx, z: info.z, ry: ry, w: 10, d: 8, h: info.id === 'office' ? 9.5 : 7.5,
+              x: gx, z: info.z, ry: ry, w: info.w || 10, d: 8,
+              h: info.id === 'office' ? 9.5 : 7.5,
               sign: ctx.mat(info.sign), wall: M.brick, label: def.name
             });
+            /* 记下店门的位置：从哪家店出来，就回到哪家店门口 */
+            VR.game.shopDoors = VR.game.shopDoors || {};
+            VR.game.shopDoors[info.id] = {
+              x: gx - side * 3.0, z: info.z,
+              yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2     /* 出门朝着街 */
+            };
             /* 门可以按 —— 进去 */
             var key = 'door_' + info.id;
             ctx.hotspot(gx - side * 3.9, info.z, 0.75, 0.13);
@@ -179,6 +187,8 @@
         sign: ctx.mat(0x8a7286), wall: M.concrete
       });
       ctx.hotspot(-8.6, 23.5, 0.75, 0.13);
+      VR.game.shopDoors = VR.game.shopDoors || {};
+      VR.game.shopDoors.home = { x: -7.2, z: 23.5, yaw: -Math.PI / 2 };
       ctx.interact('door_home', homeB.door, homeB.focus, function () {
         if (VR.game.house) VR.enterInterior('home');
         else {
@@ -208,6 +218,8 @@
       ctx.interact('door_bank', bankB.door, bankB.focus, function () {
         VR.enterInterior('bank');
       });
+      VR.game.shopDoors = VR.game.shopDoors || {};
+      VR.game.shopDoors.bank = { x: 0, z: -48.6, yaw: Math.PI };
       VR.TIPS.door_bank = {
         title: '银行',
         body: '这条街到这儿就到底了。银行能存钱（每天有利息）、取钱，也能买房。'
@@ -234,7 +246,7 @@
       P.bin(ctx, { x: -7.3, z: 16, m: M.binBlue });
       P.bin(ctx, { x: 7.3, z: -8, m: M.binGray });
       P.bin(ctx, { x: -7.3, z: -34, m: M.binGreen });
-      P.mailbox(ctx, { x: 7.2, z: 20.5 });
+      P.mailbox(ctx, { x: 7.4, z: 26.5 });
       P.hydrant(ctx, { x: -7.2, z: -16 });
       P.manhole(ctx, { x: -3.2, z: 4 });
       P.manhole(ctx, { x: 3.4, z: -22 });
@@ -254,7 +266,7 @@
       P.stall(ctx, { x: -6.4, z: 3.0, ry: Math.PI / 2, w: 2.8 });
 
       /* 公交站台（站前广场） */
-      var bus = ctx.group(6.6, 0, 23.0, -Math.PI / 2);
+      var bus = ctx.group(6.6, 0, 20.0, -Math.PI / 2);
       ctx.part(bus, 6.0, 0.12, 2.4, M.roof, 0, 2.5, 0);
       for (var bp = 0; bp < 4; bp++) ctx.part(bus, 0.09, 2.5, 0.09, M.metal, -2.7 + bp * 1.8, 1.25, 1.1);
       ctx.part(bus, 5.4, 0.06, 0.4, M.signGreen, 0, 2.75, 1.2);
@@ -263,7 +275,7 @@
       ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, -0.9);
       ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, 0.9);
       ctx.blockGroup(bus);
-      ctx.hotspot(6.6, 21.0, 0.6, 0.13);
+      ctx.hotspot(6.6, 18.0, 0.6, 0.13);
       ctx.interact('busStop', bus, new T.Vector3(0, 2.30, -1.42), function () {
         VR.engine.showTip('busStop');
       });
@@ -282,7 +294,7 @@
       });
 
       /* 公告栏 */
-      var notice = ctx.group(-8.2, 0, 21.0, 0.3);
+      var notice = ctx.group(-8.4, 0, 26.5, 0.3);
       ctx.part(notice, 0.08, 2.0, 0.08, M.metal, -0.95, 1.0, 0);
       ctx.part(notice, 0.08, 2.0, 0.08, M.metal, 0.95, 1.0, 0);
       ctx.part(notice, 2.1, 1.35, 0.09, M.wood, 0, 1.7, 0);
@@ -290,7 +302,7 @@
       ctx.part(notice, 1.3, 0.20, 0.02, M.navy, -0.2, 2.08, 0.085);
       ctx.part(notice, 0.65, 0.45, 0.02, M.led, 0.42, 1.52, 0.085);
       ctx.blockGroup(notice);
-      ctx.hotspot(-8.2, 20.4, 0.5, 0.13);
+      ctx.hotspot(-8.4, 25.9, 0.5, 0.13);
       ctx.interact('communityTip', notice, new T.Vector3(0, 1.7, 0.09), function () {
         VR.engine.showTip('communityTip');
       });
@@ -363,6 +375,31 @@
       ctx.makeStatic({ x: 7.4, z: 22.5, yaw: Math.PI, shirt: M.slate, pants: M.cloth2, hair: M.hair3 });
       ctx.makeStatic({ x: 7.4, z: 24.0, yaw: Math.PI, shirt: M.terracotta, pants: M.cloth2, hair: M.hair2, scale: 0.92 });
 
+      /* 保安 —— 银行和珠宝店这种地方必须有 */
+      var guardSeq = 0;
+      function guard(x, z, yaw, look) {
+        guardSeq++;
+        var g = ctx.makeStatic({
+          x: x, z: z, yaw: yaw,
+          shirt: M.navy, pants: M.navyLt, hair: M.hair3,
+          cap: M.navy, badge: true, belt: M.screen
+        });
+        ctx.hotspot(x, z, 0.6, 0.13);
+        ctx.interact('guard_' + (look || 'x') + '_' + guardSeq, g.n.group, new T.Vector3(0, 1.40, 0.18), function () {
+          VR.engine.showTip('guardTip');
+        });
+        return g;
+      }
+      guard(-8.4, -47.0, Math.PI / 2, 'bank');          /* 银行门口 */
+      guard(8.4, -47.0, -Math.PI / 2, 'bank');
+      guard(-5.8, 16.2, Math.PI / 2, 'jewel');           /* 珠宝店门口（别挡着门） */
+      VR.TIPS.guardTip = {
+        title: '保安',
+        body: '银行、珠宝店这种地方一定有保安。' +
+              '进不去、觉得不对劲的时候，找穿制服的人 —— ' +
+              '他们能带你进去，也能替你打电话。'
+      };
+
       /* 会进店的人 —— 走到门口就进去待一会儿再出来 */
       function shopper(x, z, doorX, doorZ, shirt, hair, speed) {
         var rec = ctx.makePatrol({
@@ -371,9 +408,13 @@
         });
         shoppers.push({ rec: rec, door: { x: doorX, z: doorZ }, until: 0, inside: false, wait: 6 + Math.random() * 8 });
       }
-      shopper(4.0, 14.0, 7.6, 13.0, M.cloth, M.hair, 0.9);
+      shopper(4.0, 14.0, 7.6, 13.0, M.cloth, M.hair, 0.95);
       shopper(-4.0, 4.0, -7.6, 2.0, M.plum, M.hair2, 0.85);
       shopper(3.0, -18.0, 7.6, -20.0, M.olive, M.hair3, 0.95);
+      /* 去银行和珠宝店的人 */
+      shopper(2.0, -40.0, 0, -49.6, M.slate, M.hair2, 0.8);
+      shopper(-2.0, -44.0, 0, -49.6, M.terracotta, M.hair, 0.75);
+      shopper(2.0, 16.0, -7.6, 13.0, M.binGreen, M.hair3, 0.85);
 
       /* 危险区提示 NPC —— 路口 */
       var roadNpc = ctx.makeApproach({

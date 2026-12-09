@@ -391,3 +391,23 @@ h1{ font-size:17px; font-weight:600; letter-spacing:.01em; }
 .work-track{ height:8px; border-radius:5px; background:#dedcd5; overflow:hidden; }
 .work-fill{ display:block; height:100%; width:0%; background:var(--accent); }
 .work-note{ margin:9px 0 0; font-size:12px; color:#77766f; }
+
+/* ================================================================
+   装扮栏
+   ================================================================ */
+.hud-btn{
+  margin-top:3px; font:inherit; font-size:11px; cursor:pointer;
+  padding:4px 8px; text-align:left;
+  border:1px solid var(--rule); border-radius:6px; background:#f1f0ea; color:#55544e;
+}
+.hud-btn:hover{ background:#e6e4dc; }
+.hud-btn b{ color:var(--accent); }
+.outfit-slots{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+.outfit-slot{
+  width:64px; padding:6px 4px; text-align:center; cursor:pointer;
+  border:1px solid var(--rule); border-radius:8px; background:#f7f6f2; font-size:10px; color:#77766f;
+}
+.outfit-slot.on{ border-color:var(--accent); background:#eef4f0; color:var(--ink); }
+.outfit-slot .ico{ display:block; font-size:19px; }
+.outfit-slot .nm{ display:block; font-size:9px; margin-top:2px; }
+.outfit-slot .kind{ display:block; font-size:9px; color:#9a9992; }

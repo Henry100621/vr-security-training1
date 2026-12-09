@@ -14,6 +14,12 @@
   var workPanel, workTitle, workFill, workNote;
 
   var uiOpen = false;          /* 商店/箱子界面开着 */
+  /* 所有弹出来的界面统一登记 —— 开着的时候数字键/E 不该抢输入 */
+  var openPanels = {};
+  VR.ui = {
+    isOpen: function () { return Object.keys(openPanels).length > 0; },
+    setOpen: function (name, v) { if (v) openPanels[name] = 1; else delete openPanels[name]; }
+  };
   var swingCd = 0;             /* 挥工具的冷却 */
   var sellRate = 0.6;          /* 当前卖出价比例 */
   var shopMode = null;         /* 当前是买还是卖 */
@@ -295,6 +301,7 @@
     shopCtx = shopId;
     shopMode = 'buy';
     uiOpen = true;
+    VR.ui.setOpen('shop', true);
     if (shopPanel) shopPanel.hidden = false;
     if (shopTitle) shopTitle.textContent = def.name;
     renderShop();
@@ -312,6 +319,7 @@
   function openSellToNpc() {
     if (!onShift()) return;
     uiOpen = true;
+    VR.ui.setOpen('shop', true);
     shopCtx = 'npc';
     sellRate = VR.CYCLE.workRate;
     if (shopPanel) shopPanel.hidden = false;
@@ -354,12 +362,14 @@
 
   function closeShop() {
     uiOpen = false;
+    VR.ui.setOpen('shop', false);
     shopCtx = null;
     if (shopPanel) shopPanel.hidden = true;
   }
 
   function closeStore() {
     uiOpen = false;
+    VR.ui.setOpen('store', false);
     if (storePanel) storePanel.hidden = true;
   }
 
@@ -496,6 +506,7 @@
      ================================================================ */
   function openStore() {
     uiOpen = true;
+    VR.ui.setOpen('store', true);
     if (storePanel) storePanel.hidden = false;
     renderStore();
   }
