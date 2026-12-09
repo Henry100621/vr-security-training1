@@ -56,12 +56,62 @@
   };
 
   /* ================================================================
+     内饰零件
+     ================================================================ */
+  function vase(ctx, x, y, z, col) {
+    ctx.partCyl(ctx.group(x, y, z, 0), 0.11, 0.15, 0.34, ctx.mat(col || 0xd8d0c0), 0, 0.17, 0, 12);
+  }
+  function flowers(ctx, x, y, z) {
+    ctx.partCyl(ctx.group(x, y, z, 0), 0.035, 0.035, 0.42, ctx.M.leafDeep, 0, 0.21, 0, 6);
+    [[0.09, 0.44, 0.02], [-0.07, 0.48, -0.03], [0.02, 0.40, 0.09]].forEach(function (f, i) {
+      ctx.partSph(ctx.group(x, y, z, 0), 0.055, ctx.mat([0xc0567a, 0xd8a13c, 0xe8dccb][i]), f[0], f[1], f[2]);
+    });
+  }
+  function plant(ctx, x, z, big) {
+    var g = ctx.group(x, 0, z, 0);
+    ctx.part(g, 0.44, 0.44, 0.44, ctx.M.terracotta, 0, 0.22, 0);
+    ctx.partSph(g, 0.36, ctx.M.leafDeep, 0, 0.66, 0);
+    ctx.partSph(g, 0.24, ctx.M.leafWarm, 0.16, 0.84, 0.08);
+    ctx.partSph(g, 0.20, ctx.M.leafDeep, -0.16, 0.76, -0.06);
+    if (big) ctx.partSph(g, 0.30, ctx.M.leafWarm, 0, 1.02, 0);
+    ctx.blockGroup(g);
+  }
+  function painting(ctx, x, y, z, ry, w, h) {
+    var g = ctx.group(x, 0, z, ry);
+    ctx.part(g, w + 0.16, h + 0.16, 0.06, ctx.M.wood, 0, y, 0);
+    ctx.part(g, w, h, 0.04, ctx.M.paper, 0, y, -0.05);
+    /* 画面上几笔颜色 */
+    ctx.part(g, w * 0.55, h * 0.4, 0.02, ctx.mat(0x8fa8bd), -w * 0.14, y + h * 0.1, -0.08);
+    ctx.part(g, w * 0.3, h * 0.22, 0.02, ctx.mat(0xb0a47c), w * 0.22, y - h * 0.18, -0.08);
+    ctx.part(g, w * 0.16, h * 0.16, 0.02, ctx.mat(0xc0705c), -w * 0.3, y - h * 0.2, -0.08);
+  }
+  function chandelier(ctx, x, y, z, arms) {
+    var g = ctx.group(x, y, z, 0);
+    ctx.partCyl(g, 0.03, 0.03, 0.7, ctx.M.metal, 0, 0.35, 0, 6);       /* 吊杆 */
+    ctx.partCyl(g, 0.16, 0.22, 0.12, ctx.M.metal, 0, -0.04, 0, 12);       /* 底盘 */
+    for (var i = 0; i < (arms || 6); i++) {
+      var a = i / (arms || 6) * Math.PI * 2;
+      var ax = Math.cos(a) * 0.55, az = Math.sin(a) * 0.55;
+      ctx.part(g, 0.05, 0.05, 0.55, ctx.M.metal, ax * 0.55, 0.1, az * 0.55);
+      ctx.partCyl(g, 0.09, 0.13, 0.22, ctx.M.lamp, ax, 0.0, az, 10);
+      ctx.partSph(g, 0.07, ctx.M.lamp, ax, 0.15, az);
+    }
+    ctx.scene.add(g);
+    return g;
+  }
+  function rug(ctx, x, z, w, d, col) {
+    ctx.box(w, 0.03, d, ctx.mat(col || 0x8a5a4a), x, 0.02, z);
+    ctx.box(w - 0.5, 0.01, d - 0.5, ctx.mat(col || 0x8a5a4a), x, 0.04, z);
+  }
+
+  /* ================================================================
      走廊（公寓 / 旅店）
      ================================================================ */
   function buildHall(ctx, id, def) {
     var T = ctx.T;
     var M = ctx.M;
     var P = VR.props;
+    var H = 4.0;
     var floor = VR.game.interiorFloor || 1;
 
     /* 走廊 */
@@ -142,6 +192,59 @@
       body: '这扇门通到街上。' +
             '出门之前记一下自己从哪家店进来的 —— 免得找不着回去的路。'
     };
+
+    /* 墙上的出口指示牌 —— 一眼就看得见 */
+    ctx.box(1.9, 0.8, 0.08, M.signGreen, 4.28, 2.55, 8.6);
+    ctx.decal(function (g2, W2, H2) {
+      g2.clearRect(0, 0, W2, H2);
+      g2.fillStyle = '#ffffff';
+      g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.font = 'bold ' + Math.round(H2 * 0.46) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+      g2.fillText('出口', W2 * 0.40, H2 * 0.5);
+      g2.font = 'bold ' + Math.round(H2 * 0.24) + 'px Arial,sans-serif';
+      g2.fillText('EXIT', W2 * 0.40, H2 * 0.82);
+      /* 箭头 */
+      g2.beginPath();
+      g2.moveTo(W2 * 0.88, H2 * 0.5);
+      g2.lineTo(W2 * 0.66, H2 * 0.18);
+      g2.lineTo(W2 * 0.66, H2 * 0.36);
+      g2.lineTo(W2 * 0.52, H2 * 0.36);
+      g2.lineTo(W2 * 0.52, H2 * 0.64);
+      g2.lineTo(W2 * 0.66, H2 * 0.64);
+      g2.lineTo(W2 * 0.66, H2 * 0.82);
+      g2.closePath();
+      g2.fill();
+    }, 1.8, 0.74, 4.26, 2.55, 8.6, -Math.PI / 2, false, null, true);
+    /* 地上也画一路箭头指着出口 */
+    P.floorArrow(ctx, 3.0, 8.0, 1.0, 0.55, { size: 1.4 });
+    P.floorArrow(ctx, 3.0, 5.2, 1.0, 0.55, { size: 1.4 });
+    P.floorArrow(ctx, 3.0, 2.4, 1.0, 0.55, { size: 1.4 });
+
+    /* 走廊的吊灯 + 装饰 */
+    chandelier(ctx, 0, H - 0.05, 6.0, 6);
+    chandelier(ctx, 0, H - 0.05, -6.0, 6);
+    rug(ctx, 0, 6.0, 4.0, 8.0, 0x7a5a46);
+    plant(ctx, -3.4, 13.0, true);
+    plant(ctx, 3.4, -10.0, true);
+    /* 墙上的钟 */
+    var clockG = ctx.group(-4.28, 0, 3.0, Math.PI / 2);
+    ctx.part(clockG, 0.62, 0.62, 0.08, M.wood, 0, 2.7, 0);
+    ctx.part(clockG, 0.5, 0.5, 0.05, M.paper, 0, 2.7, -0.05);
+    ctx.part(clockG, 0.05, 0.3, 0.04, M.dark, 0, 2.78, -0.09);
+    ctx.part(clockG, 0.24, 0.05, 0.04, M.dark, 0.1, 2.7, -0.09);
+    /* 消防栓 + 公告栏 */
+    ctx.box(0.34, 0.7, 0.26, M.fire, -4.22, 1.1, -2.0);
+    var bbG = ctx.group(-4.24, 0, -6.0, Math.PI / 2);
+    ctx.part(bbG, 1.6, 1.1, 0.08, M.wood, 0, 2.0, 0);
+    ctx.part(bbG, 1.4, 0.9, 0.04, M.paper, 0, 2.0, -0.06);
+    ctx.part(bbG, 1.0, 0.16, 0.03, M.navy, -0.1, 2.3, -0.09);
+    /* 走廊尽头的沙发 */
+    var sofa = ctx.group(3.4, 0, 13.2, -Math.PI / 2);
+    ctx.part(sofa, 2.2, 0.42, 0.9, M.cloth2, 0, 0.21, 0);
+    ctx.part(sofa, 2.2, 0.7, 0.22, M.cloth2, 0, 0.55, 0.36);
+    ctx.part(sofa, 0.2, 0.5, 0.9, M.cloth2, -1.0, 0.45, 0);
+    ctx.part(sofa, 0.2, 0.5, 0.9, M.cloth2, 1.0, 0.45, 0);
+    ctx.blockGroup(sofa);
 
     /* 这一层的房间：左右各一间 */
     var ids = Object.keys(VR.ROOMS).filter(function (rid) {
@@ -269,6 +372,19 @@
       body: '这个房间的储物箱，有 ' + room.slots + ' 个格子。' +
             '东西放进去，小偷偷不走。'
     };
+
+    /* 地毯、床头柜和台灯、窗帘、墙上的画 */
+    rug(ctx, 0, 0.6, 4.6, 3.4, 0x8a6a52);
+    var night = ctx.group(-1.0, 0, -3.4, 0);
+    ctx.part(night, 0.7, 0.55, 0.6, M.wood, 0, 0.28, 0);
+    ctx.part(night, 0.12, 0.34, 0.12, M.metal, 0, 0.7, 0);
+    ctx.partCyl(night, 0.22, 0.16, 0.26, M.lamp, 0, 0.92, 0, 12);
+    ctx.blockGroup(night);
+    ctx.box(2.7, 1.7, 0.12, ctx.mat(0xb08fc0), 0, 2.2, -4.4);
+    ctx.box(2.4, 1.5, 0.08, ctx.mat(0xd8c8b8), -1.35, 2.2, -4.32);
+    ctx.box(2.4, 1.5, 0.08, ctx.mat(0xd8c8b8), 1.35, 2.2, -4.32);
+    painting(ctx, 4.3, 2.3, -1.0, -Math.PI / 2, 1.0, 0.8);
+    plant(ctx, 3.6, 3.2, false);
 
     /* 门牌 */
     ctx.box(0.66, 0.30, 0.05, M.metal, -1.5, 2.5, 4.32);
@@ -429,6 +545,18 @@
       ctx.blockGroup(shelf);
     }
 
+    /* 墙上的画 */
+    painting(ctx, -7.0, 2.4, -1.0, Math.PI / 2, 1.3, 1.0);
+    painting(ctx, -7.0, 2.4, 3.2, Math.PI / 2, 1.0, 1.3);
+    painting(ctx, 3.0, 2.4, -6.4, 0, 1.5, 1.0);
+    /* 柜台上摆花瓶 */
+    vase(ctx, 2.4, 1.13, -3.2, 0xd8d0c0);
+    flowers(ctx, 2.4, 1.13, -3.2);
+    /* 门口的地毯和盆栽 */
+    rug(ctx, 0, 4.2, 4.2, 2.0, 0x8a6a4a);
+    plant(ctx, -6.2, 4.2, false);
+    plant(ctx, 6.2, -4.6, false);
+
     /* 侧墙的柜台（买东西的地方） */
     var counter = ctx.group(4.6, 0, 1.0, -Math.PI / 2);
     ctx.part(counter, 2.6, 1.0, 0.9, M.desk, 0, 0.5, 0);
@@ -438,6 +566,28 @@
     ctx.interact('shopCounter', counter, new T.Vector3(0, 1.03, 0.20), function () {
       VR.economy.openShop(id);
     });
+
+    /* 珠宝店：靠墙一排展示柜，射灯打在上面 */
+    if (id === 'jewel') {
+      for (var jc = 0; jc < 3; jc++) {
+        var caseG = ctx.group(-5.6 + jc * 4.2, 0, -1.2, 0);
+        ctx.part(caseG, 2.6, 0.9, 1.0, ctx.mat(0x3a3128), 0, 0.45, 0);
+        ctx.part(caseG, 2.4, 0.12, 0.9, ctx.mat(0x6b5a3a), 0, 0.94, 0);
+        /* 天鹅绒 */
+        ctx.part(caseG, 2.3, 0.06, 0.8, ctx.mat(0x7a2f3a), 0, 1.02, 0);
+        /* 玻璃罩 */
+        ctx.part(caseG, 2.4, 0.85, 0.9, ctx.mat(0xdff0f6, { transparent: true, opacity: 0.22 }), 0, 1.46, 0);
+        ctx.part(caseG, 2.6, 0.1, 1.0, ctx.mat(0xc9a227), 0, 1.92, 0);
+        /* 摆着的首饰 */
+        ctx.part(caseG, 0.3, 0.1, 0.3, ctx.mat(0xd8b34a), -0.6, 1.09, 0);
+        ctx.part(caseG, 0.22, 0.22, 0.22, ctx.mat(0x2f8f6a), 0.5, 1.13, 0.05);
+        ctx.blockGroup(caseG);
+        /* 射灯 */
+        ctx.part(ctx.group(0, 0, 0, 0), 0.1, 0.1, 0.1, M.metal, 0, 0, 0);
+      }
+      /* 门口的金色地毯 */
+      rug(ctx, 0, 4.2, 5.0, 2.4, 0x7a5a2a);
+    }
 
     /* 珠宝店的展示柜 —— 砸开了里面值钱的东西就归你 */
     if (id === 'jewel') {
@@ -460,6 +610,57 @@
         }
         VR.economy.updateHud();
       });
+    }
+
+    /* 银行：取款机、排队栏、保险柜、画 */
+    if (id === 'bank') {
+      /* 取款机 */
+      var atm = ctx.group(-6.2, 0, 2.6, 0.35);
+      ctx.part(atm, 1.0, 1.9, 0.7, M.trim, 0, 0.95, 0);
+      ctx.part(atm, 0.8, 0.6, 0.08, M.screen, 0, 1.35, -0.36);
+      ctx.part(atm, 0.6, 0.2, 0.1, M.dark, 0, 0.95, -0.36);
+      ctx.part(atm, 0.7, 0.08, 0.16, M.dark, 0, 0.65, -0.36);
+      ctx.part(atm, 0.5, 0.24, 0.04, M.led, 0, 1.75, -0.38);
+      ctx.blockGroup(atm);
+      ctx.hotspot(-6.2, 2.2, 0.6, 0.13);
+      ctx.interact('atm', atm, new T.Vector3(0, 1.35, -0.38), function () {
+        VR.useAtm();
+      });
+      VR.TIPS.atm = {
+        title: '取款机',
+        body: '可以取钱，也可以查余额。' +
+              '银行里的钱还有利息 —— 存着比揣在兜里划算。'
+      };
+      /* 排队栏 */
+      [[-3.6, 0.4], [-3.6, 1.8], [-1.2, 0.4], [-1.2, 1.8]].forEach(function (b) {
+        ctx.partCyl(ctx.group(b[0], 0, b[1], 0), 0.06, 0.06, 1.0, M.metal, 0, 0.5, 0, 8);
+      });
+      ctx.part(ctx.group(-2.4, 0, 0.4, 0), 2.4, 0.05, 0.05, M.metal, 0, 0.95, 0);
+      ctx.part(ctx.group(-2.4, 0, 1.8, 0), 2.4, 0.05, 0.05, M.metal, 0, 0.95, 0);
+      /* 保险柜 */
+      var vault = ctx.group(6.6, 0, -5.6, 0);
+      ctx.part(vault, 2.4, 2.6, 0.9, ctx.mat(0x8f9498), 0, 1.3, 0);
+      ctx.part(vault, 0.9, 0.9, 0.14, ctx.mat(0x5c6165), 0, 1.3, -0.5);
+      ctx.part(vault, 0.7, 0.06, 0.06, ctx.mat(0xc9a227), 0, 1.3, -0.58);
+      ctx.part(vault, 0.9, 0.3, 0.04, M.paper, 0, 2.2, -0.48);
+      ctx.blockGroup(vault);
+      /* 等候的椅子 */
+      for (var bk = 0; bk < 3; bk++) {
+        var seat = ctx.group(4.2, 0, 1.2 + bk * 1.2, Math.PI);
+        ctx.part(seat, 0.8, 0.12, 0.8, M.wood, 0, 0.45, 0);
+        ctx.part(seat, 0.8, 0.7, 0.12, M.wood, 0, 0.8, 0.34);
+        ctx.part(seat, 0.1, 0.45, 0.1, M.metal, -0.3, 0.22, -0.3);
+        ctx.part(seat, 0.1, 0.45, 0.1, M.metal, 0.3, 0.22, -0.3);
+        ctx.blockGroup(seat);
+      }
+      /* 画 + 花 */
+      painting(ctx, -7.0, 2.3, -3.0, Math.PI / 2, 1.4, 1.0);
+      painting(ctx, -7.0, 2.3, 3.0, Math.PI / 2, 1.1, 1.4);
+      painting(ctx, 3.0, 2.4, -6.4, 0, 1.6, 1.1);
+      vase(ctx, -1.6, 1.13, -3.2, 0x9fb4bd);
+      flowers(ctx, -1.6, 1.13, -3.2);
+      plant(ctx, 6.8, 3.4, true);
+      rug(ctx, 0, 3.0, 6.0, 3.0, 0x6a7a8a);
     }
 
     /* 老板 */

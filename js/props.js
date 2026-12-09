@@ -468,6 +468,220 @@
     return g;
   };
 
+  /* ---------- 猫 ---------- */
+  P.cat = function (ctx, o) {
+    var M = ctx.M;
+    var g = ctx.group(o.x, 0, o.z, 0);
+    var fur = ctx.mat(o.color || 0xc9a37a);
+    var belly = ctx.mat(0xe8dccb);
+    /* 身子 */
+    var body = ctx.partSph(g, 0.17, fur, 0, 0.26, 0);
+    body.scale.set(1.0, 0.82, 1.55);
+    /* 头 */
+    var head = ctx.partSph(g, 0.125, fur, 0, 0.36, 0.24);
+    /* 耳朵 */
+    [-0.07, 0.07].forEach(function (ex) {
+      var ear = ctx.partCyl(g, 0.0, 0.055, 0.11, fur, ex, 0.47, 0.23, 6);
+      ear.rotation.z = ex * 1.6;
+    });
+    /* 眼睛 */
+    [-0.055, 0.055].forEach(function (ex) {
+      ctx.partSph(g, 0.022, ctx.mat(0x2b2a28), ex, 0.385, 0.335);
+    });
+    /* 鼻子 */
+    ctx.partSph(g, 0.02, ctx.mat(0xd08a86), 0, 0.335, 0.355);
+    /* 腿 */
+    [-0.085, 0.085].forEach(function (ex) {
+      [-0.11, 0.13].forEach(function (ez) {
+        ctx.partCyl(g, 0.032, 0.032, 0.20, belly, ex, 0.10, ez, 6);
+      });
+    });
+    /* 尾巴 */
+    var tail = ctx.partCyl(g, 0.028, 0.018, 0.34, fur, 0, 0.34, -0.26, 6);
+    tail.rotation.x = -0.9;
+    return g;
+  };
+
+  /* ---------- 狗 ---------- */
+  P.dog = function (ctx, o) {
+    var M = ctx.M;
+    var g = ctx.group(o.x, 0, o.z, 0);
+    var fur = ctx.mat(o.color || 0xa98456);
+    var belly = ctx.mat(0xe4d6c0);
+    var body = ctx.partSph(g, 0.21, fur, 0, 0.34, 0);
+    body.scale.set(0.95, 0.85, 1.5);
+    var head = ctx.partSph(g, 0.155, fur, 0, 0.52, 0.30);
+    /* 嘴 */
+    ctx.part(g, 0.11, 0.08, 0.16, belly, 0, 0.46, 0.41);
+    ctx.partSph(g, 0.03, ctx.mat(0x2b2a28), 0, 0.50, 0.48);
+    /* 眼睛 */
+    [-0.062, 0.062].forEach(function (ex) {
+      ctx.partSph(g, 0.026, ctx.mat(0x2b2a28), ex, 0.555, 0.42);
+    });
+    /* 耳朵（垂着） */
+    [-0.115, 0.115].forEach(function (ex) {
+      ctx.part(g, 0.06, 0.16, 0.05, fur, ex, 0.50, 0.28);
+    });
+    /* 腿 */
+    [-0.105, 0.105].forEach(function (ex) {
+      [-0.14, 0.15].forEach(function (ez) {
+        ctx.partCyl(g, 0.042, 0.038, 0.28, belly, ex, 0.14, ez, 6);
+      });
+    });
+    /* 尾巴 */
+    var tail = ctx.partCyl(g, 0.035, 0.022, 0.30, fur, 0, 0.50, -0.30, 6);
+    tail.rotation.x = 0.8;
+    return g;
+  };
+
+  /* ---------- 门面装饰：每家店长得不一样 ---------- */
+  /* o.style: luxury / bank / hotel / cloth / food / tool / antique / store / pharmacy / pawn / home */
+  P.decorateFront = function (ctx, g, o) {
+    var M = ctx.M;
+    var w = o.w || 10, d = o.d || 8;
+    var fz = -d / 2;
+    var st = o.style || 'plain';
+
+    function column(x, h, m) {
+      ctx.part(g, 0.42, h, 0.42, m || M.trim, x, h / 2, fz - 0.22);
+      ctx.part(g, 0.56, 0.18, 0.56, M.trim, x, h + 0.06, fz - 0.22);
+      ctx.part(g, 0.56, 0.18, 0.56, M.trim, x, 0.09, fz - 0.22);
+    }
+    function plant(x) {
+      var pg = ctx.group(x, 0, fz - 0.75, 0);
+      ctx.part(pg, 0.42, 0.42, 0.42, M.terracotta, 0, 0.21, 0);
+      ctx.partSph(pg, 0.34, M.leafDeep, 0, 0.62, 0);
+      ctx.partSph(pg, 0.24, M.leafWarm, 0.14, 0.78, 0.06);
+      ctx.blockGroup(pg);
+    }
+    function lamp(x) {
+      ctx.part(g, 0.14, 0.5, 0.14, M.metal, x, 3.1, fz - 0.2);
+      ctx.part(g, 0.34, 0.34, 0.34, M.lamp, x, 3.35, fz - 0.2);
+    }
+
+    if (st === 'luxury') {
+      /* 珠宝店：深色石墙 + 金色包边 + 绒绳 + 立柱 */
+      ctx.part(g, w + 0.3, 0.28, 0.34, ctx.mat(0xc9a227), 0, 4.22, fz - 0.14);
+      ctx.part(g, w + 0.3, 0.22, 0.34, ctx.mat(0xc9a227), 0, 3.05, fz - 0.14);
+      column(-w / 2 + 0.6, 4.3, ctx.mat(0xd8cdb8));
+      column(w / 2 - 0.6, 4.3, ctx.mat(0xd8cdb8));
+      plant(-w / 2 + 1.9); plant(w / 2 - 1.9);
+      /* 绒绳（两根柱子中间垂一条） */
+      [-2.6, 2.6].forEach(function (x) {
+        ctx.partCyl(g, 0.05, 0.09, 0.95, ctx.mat(0xc9a227), x, 0.47, fz - 1.5, 8);
+        ctx.partSph(g, 0.09, ctx.mat(0xc9a227), x, 0.98, fz - 1.5);
+      });
+      ctx.part(g, 4.9, 0.09, 0.09, ctx.mat(0x8a6a3a), 0, 0.82, fz - 1.5);
+      /* 射灯 */
+      [-3.2, 0, 3.2].forEach(function (x) { lamp(x); });
+    } else if (st === 'bank') {
+      /* 银行：灰石柱 + 庄重的门 + 监控 + 提示牌 */
+      column(-w / 2 + 1.0, 5.0, ctx.mat(0xb8bcc0));
+      column(w / 2 - 1.0, 5.0, ctx.mat(0xb8bcc0));
+      ctx.part(g, 3.2, 0.7, 0.1, ctx.mat(0x3d5568), 0, 3.6, fz - 0.2);
+      /* 摄像头 */
+      ctx.part(g, 0.16, 0.16, 0.5, M.metal, w / 2 - 1.4, 4.2, fz - 0.5);
+      ctx.partSph(g, 0.11, M.dark, w / 2 - 1.4, 4.15, fz - 0.75);
+      plant(w / 2 - 2.6);
+    } else if (st === 'hotel') {
+      /* 旅店：素净的墙 + 旧招牌 + 门口的小灯 + 房号牌 */
+      ctx.part(g, 2.6, 0.8, 0.1, ctx.mat(0x6b6357), 0, 3.5, fz - 0.2);
+      ctx.part(g, 1.0, 0.5, 0.06, M.paper, -0.6, 3.5, fz - 0.28);
+      lamp(-w / 2 + 1.2); lamp(w / 2 - 1.2);
+      /* 门口的旧地毯 */
+      ctx.part(g, 2.4, 0.04, 1.1, ctx.mat(0x6b5b45), 0, 0.04, fz - 0.75);
+      /* 房号牌 */
+      ctx.part(g, 0.5, 0.7, 0.06, M.metal, 1.9, 2.2, fz - 0.1);
+    } else if (st === 'cloth') {
+      /* 服装店：亮色 + 门口的衣架 + 模特 */
+      ctx.part(g, w + 0.2, 0.24, 0.3, ctx.mat(0xd8a8c0), 0, 4.2, fz - 0.14);
+      /* 衣架 */
+      [-2.6, 2.6].forEach(function (x) {
+        ctx.partCyl(g, 0.04, 0.04, 1.5, M.metal, x, 0.75, fz - 1.1, 6);
+        ctx.partCyl(g, 0.03, 0.03, 0.9, M.metal, x, 1.5, fz - 1.1, 6);
+      });
+      ctx.part(g, 0.06, 0.06, 0.9, M.metal, 0, 1.5, fz - 1.1);
+      /* 挂着的衣服 */
+      [[-0.5, 0xb08fc0], [-0.1, 0x6f9ab0], [0.35, 0xc0705c]].forEach(function (c) {
+        ctx.part(g, 0.34, 0.7, 0.16, ctx.mat(c[1]), c[0], 1.05, fz - 1.1);
+      });
+      /* 模特 */
+      [-3.6, 3.6].forEach(function (x) {
+        ctx.partCyl(g, 0.05, 0.08, 1.5, M.metal, x, 0.75, fz - 0.9, 6);
+        ctx.partCyl(g, 0.30, 0.18, 0.7, ctx.mat(0xd8c8b0), x, 1.75, fz - 0.9, 8);
+      });
+    } else if (st === 'food') {
+      /* 餐馆：红灯笼 + 菜单牌 + 蒸笼 */
+      [-1.9, 1.9].forEach(function (x) {
+        ctx.partSph(g, 0.26, ctx.mat(0xc0392b), x, 3.15, fz - 0.45);
+        ctx.part(g, 0.5, 0.06, 0.5, ctx.mat(0x8a2a20), x, 3.42, fz - 0.45);
+      });
+      /* 菜单牌 */
+      ctx.part(g, 1.5, 1.1, 0.08, ctx.mat(0x2b2a28), 3.4, 2.2, fz - 0.16);
+      ctx.part(g, 1.2, 0.8, 0.04, M.paper, 3.4, 2.2, fz - 0.22);
+      /* 门口的蒸笼 */
+      var st2 = ctx.group(-3.6, 0, fz - 1.0, 0);
+      ctx.partCyl(st2, 0.42, 0.42, 0.34, M.wood, 0, 0.17, 0, 14);
+      ctx.partCyl(st2, 0.46, 0.46, 0.06, M.trim, 0, 0.37, 0, 14);
+      ctx.blockGroup(st2);
+    } else if (st === 'tool') {
+      /* 五金店：工作台 + 铁桶 + 挂着的钳子 */
+      var bench = ctx.group(-3.4, 0, fz - 1.0, 0);
+      ctx.part(bench, 1.8, 0.12, 0.8, M.wood, 0, 0.85, 0);
+      ctx.part(bench, 0.12, 0.85, 0.12, M.metal, -0.7, 0.42, -0.3);
+      ctx.part(bench, 0.12, 0.85, 0.12, M.metal, 0.7, 0.42, -0.3);
+      ctx.part(bench, 0.5, 0.3, 0.4, M.rust, -0.4, 1.06, 0);
+      ctx.blockGroup(bench);
+      ctx.partCyl(g, 0.32, 0.28, 0.6, M.rust, 3.6, 0.3, fz - 1.0, 12);
+      /* 挂着的钳子 */
+      [-0.7, 0, 0.7].forEach(function (x) {
+        ctx.part(g, 0.08, 0.55, 0.08, M.metal, x, 2.6, fz - 0.25);
+        ctx.part(g, 0.22, 0.14, 0.1, M.rust, x, 2.3, fz - 0.25);
+      });
+    } else if (st === 'antique') {
+      /* 古玩店：旧木门 + 石狮子 + 杂物 */
+      ctx.part(g, w + 0.2, 0.22, 0.32, ctx.mat(0x6b4f36), 0, 4.2, fz - 0.14);
+      /* 石狮子 */
+      [-w / 2 + 1.6, w / 2 - 1.6].forEach(function (x) {
+        ctx.part(g, 0.5, 0.7, 0.6, ctx.mat(0x9a9186), x, 0.35, fz - 1.1);
+        ctx.partSph(g, 0.22, ctx.mat(0x9a9186), x, 0.82, fz - 1.1);
+      });
+      /* 门口堆的旧箱子 */
+      var bx = ctx.group(w / 2 - 2.6, 0, fz - 1.1, 0.4);
+      ctx.part(bx, 0.9, 0.7, 0.8, M.crate, 0, 0.35, 0);
+      ctx.part(bx, 0.7, 0.5, 0.6, M.crate, 0.2, 0.9, 0.1);
+      ctx.blockGroup(bx);
+      lamp(-w / 2 + 1.0);
+    } else if (st === 'store') {
+      /* 便利店：亮绿 + 自动售货机 */
+      ctx.part(g, w + 0.2, 0.3, 0.32, ctx.mat(0x3f9a63), 0, 4.25, fz - 0.14);
+      var vm = ctx.group(w / 2 - 2.2, 0, fz - 1.0, 0);
+      ctx.part(vm, 1.0, 1.9, 0.6, M.trim, 0, 0.95, 0);
+      ctx.part(vm, 0.8, 1.1, 0.06, M.glass, 0, 1.25, -0.32);
+      ctx.part(vm, 0.5, 0.16, 0.05, M.screen, 0, 0.55, -0.32);
+      ctx.blockGroup(vm);
+      lamp(-w / 2 + 1.0);
+    } else if (st === 'pharmacy') {
+      /* 药店：白墙 + 绿十字 + 海报 */
+      ctx.part(g, 1.2, 0.34, 0.12, ctx.mat(0x2f8f6a), 0, 3.7, fz - 0.16);
+      ctx.part(g, 0.34, 1.2, 0.12, ctx.mat(0x2f8f6a), 0, 3.7, fz - 0.16);
+      ctx.part(g, 1.0, 1.4, 0.06, M.paper, -w / 2 + 2.2, 2.3, fz - 0.1);
+      ctx.part(g, 0.7, 0.9, 0.04, ctx.mat(0x9fb4bd), -w / 2 + 2.2, 2.4, fz - 0.14);
+      plant(w / 2 - 2.4);
+    } else if (st === 'pawn') {
+      /* 典当行：栅栏窗 + 小灯 + 旧招牌 */
+      ctx.part(g, w + 0.1, 0.24, 0.3, ctx.mat(0x7a6a4a), 0, 4.15, fz - 0.14);
+      for (var bx2 = -3.2; bx2 <= 3.2; bx2 += 0.8) {
+        ctx.part(g, 0.07, 2.0, 0.07, M.metal, bx2, 1.2, fz - 0.14);
+      }
+      lamp(-w / 2 + 1.0); lamp(w / 2 - 1.0);
+    } else if (st === 'home') {
+      /* 自己的家：阳台上摆两盆花 */
+      plant(-w / 2 + 1.6); plant(w / 2 - 1.6);
+      ctx.part(g, 2.2, 0.9, 0.08, ctx.mat(0xb08fc0), 0, 2.6, fz - 0.12);
+    }
+  };
+
   /* ---------- 街边店铺（正面朝本地 -Z） ----------
      o: { x, z, ry, w, d, h, name, sign(招牌色), wall, accent }
      返回 { group, door, doorGroup } —— doorGroup 可以注册成交互对象 */
@@ -527,6 +741,9 @@
     }
     /* 空调外机 */
     if (rows > 0) ctx.part(g, 0.85, 0.65, 0.5, M.trim, -w / 2 + 1.8, 4.6, fz - 0.45);
+
+    /* 每家店按自己的风格再收拾一番 */
+    P.decorateFront(ctx, g, o);
 
     ctx.blockGroup(g);
     return { group: g, door: door, focus: new ctx.T.Vector3(0, 1.40, -0.12) };

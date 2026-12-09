@@ -13,21 +13,21 @@
 
   /* 沿街店铺：西边和东边各一排 */
   var WEST = [
-    { id: 'jewel',   z: 13,  sign: 0xd8b34a },
-    { id: 'noodle',  z: 2,   sign: 0xb2745f },
-    { id: 'tool',    z: -9,  sign: 0x8a6a4a },
-    { id: 'flat',    z: -20, sign: 0x5b8a7c },
-    { id: 'hotel',   z: -31, sign: 0x87905f },
-    { id: 'office',  z: -42, sign: 0x6a7b92 }
+    { id: 'jewel',   z: 13,  sign: 0xd8b34a, style: 'luxury' },
+    { id: 'noodle',  z: 2,   sign: 0xb2745f, style: 'food' },
+    { id: 'tool',    z: -9,  sign: 0x8a6a4a, style: 'tool' },
+    { id: 'flat',    z: -20, sign: 0x5b8a7c, style: 'hotel' },
+    { id: 'hotel',   z: -31, sign: 0x87905f, style: 'hotel' },
+    { id: 'office',  z: -42, sign: 0x6a7b92, style: 'office' }
   ];
   var EAST = [
-    { id: 'cloth',   z: 23.5, sign: 0xb08fc0, w: 9 },
-    { id: 'antique', z: 13,  sign: 0x9c7f6c },
-    { id: 'bookshop',z: 2,   sign: 0x87905f },
-    { id: 'fruit',   z: -9,  sign: 0x6b8f5c },
-    { id: 'store',   z: -20, sign: 0x4f9d6a },
-    { id: 'pharmacy',z: -31, sign: 0x9fb4bd },
-    { id: 'pawn',    z: -42, sign: 0xd7a648 }
+    { id: 'cloth',   z: 23.5, sign: 0xb08fc0, w: 9, style: 'cloth' },
+    { id: 'antique', z: 13,  sign: 0x9c7f6c, style: 'antique' },
+    { id: 'bookshop',z: 2,   sign: 0x87905f, style: 'plain' },
+    { id: 'fruit',   z: -9,  sign: 0x6b8f5c, style: 'food' },
+    { id: 'store',   z: -20, sign: 0x4f9d6a, style: 'store' },
+    { id: 'pharmacy',z: -31, sign: 0x9fb4bd, style: 'pharmacy' },
+    { id: 'pawn',    z: -42, sign: 0xd7a648, style: 'pawn' }
   ];
 
   VR.scenes.town = {
@@ -155,7 +155,8 @@
             var front = P.shopfront(ctx, {
               x: gx, z: info.z, ry: ry, w: info.w || 10, d: 8,
               h: info.id === 'office' ? 9.5 : 7.5,
-              sign: ctx.mat(info.sign), wall: M.brick, label: def.name
+              sign: ctx.mat(info.sign), wall: M.brick, label: def.name,
+              style: info.style
             });
             /* 记下店门的位置：从哪家店出来，就回到哪家店门口 */
             VR.game.shopDoors = VR.game.shopDoors || {};
@@ -186,7 +187,7 @@
          ============================================================ */
       var homeB = P.shopfront(ctx, {
         x: -13.0, z: 23.5, ry: -Math.PI / 2, w: 9, d: 8, h: 6.5,
-        sign: ctx.mat(0x8a7286), wall: M.concrete
+        sign: ctx.mat(0x8a7286), wall: M.concrete, label: '自家', style: 'home'
       });
       ctx.hotspot(-8.7, 23.5, 0.75, 0.13);
       VR.game.shopDoors = VR.game.shopDoors || {};
@@ -215,7 +216,7 @@
          ============================================================ */
       var bankB = P.shopfront(ctx, {
         x: 0, z: -54, ry: Math.PI, w: 18, d: 8, h: 8.5,
-        sign: ctx.mat(0x33475b), wall: M.concrete, label: '银行'
+        sign: ctx.mat(0x33475b), wall: M.concrete, label: '银行', style: 'bank'
       });
       ctx.hotspot(0, -49.9, 0.85, 0.13);
       ctx.interact('door_bank', bankB.door, bankB.focus, function () {
@@ -355,6 +356,22 @@
       streetPeople.push(citizen(ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 })));
       streetPeople.push(citizen(ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 })));
 
+      /* ============================================================
+         猫和狗 —— 自己在街上溜达，你一靠近就躲
+         （它们进不了店 —— 店是实心的）
+         ============================================================ */
+      function animal(kind, x, z, color, speed) {
+        var g = (kind === 'cat')
+          ? P.cat(ctx, { x: x, z: z, color: color })
+          : P.dog(ctx, { x: x, z: z, color: color });
+        return VR.engine.makeAnimal({ group: g, x: x, z: z, speed: speed || 1.0 });
+      }
+      animal('cat', -4.2, 8.0, 0xc9a37a, 1.1);
+      animal('cat', 3.6, -3.0, 0x6b6b70, 1.2);
+      animal('cat', -2.8, -26.0, 0xe0d0b8, 1.0);
+      animal('dog', 4.4, -12.0, 0xa98456, 1.0);
+      animal('dog', -3.4, -36.0, 0xd8d0c4, 0.9);
+
       /* 主动搭话的骗子 —— 走到你跟前就开口，不用你按 E */
       var scammer = ctx.makeApproach({
         x: 3.6, z: -14.0, yaw: 0,
@@ -417,6 +434,12 @@
       shopper(2.0, -40.0, 0, -49.6, M.slate, M.hair2, 0.8);
       shopper(-2.0, -44.0, 0, -49.6, M.terracotta, M.hair, 0.75);
       shopper(2.0, 16.0, -7.6, 13.0, M.binGreen, M.hair3, 0.85);
+      /* 更多人进进出出 —— 酒店、公寓也有人在进 */
+      shopper(-2.0, -18.0, -7.6, -20.0, M.slate, M.hair2, 0.75);
+      shopper(2.0, -28.0, 7.6, -31.0, M.caution, M.hair, 0.7);
+      shopper(-3.0, 4.0, 7.6, 2.0, M.terracotta, M.hair3, 0.8);
+      shopper(3.0, -6.0, -7.6, -9.0, M.olive, M.hair2, 0.75);
+      shopper(-1.5, -38.0, 7.6, -42.0, M.plum, M.hair, 0.7);
 
       /* 街上的人都能问"买不买" —— 上班时卖货，没上班就聊两句。
          放在最后注册，因为上面还有店员、摊主、进出店的人要加进来。 */

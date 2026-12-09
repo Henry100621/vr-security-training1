@@ -724,6 +724,58 @@
     return o;
   }
 
+  /* ---- 猫狗之类的：自己溜达，人一靠近就躲 ---- */
+  function makeAnimal(opt) {
+    var g = opt.group;
+    g.position.set(opt.x, 0, opt.z);
+    scene.add(g);
+    var o = {
+      n: { group: g }, kind: 'animal',
+      speed: opt.speed || 1.1, radius: opt.radius || 0.25,
+      phase: Math.random() * 6.28, baseY: 0,
+      homeZ: opt.z, tx: null, tz: null, waitT: 0, bob: 0
+    };
+    npcs.push(o);
+    return o;
+  }
+
+  function updateAnimal(o, dt) {
+    var g = o.n.group;
+    var p = player.pos;
+    var dx = g.position.x - p.x, dz = g.position.z - p.z;
+    var d = Math.hypot(dx, dz);
+    o.phase += dt;
+
+    if (d < (o.fearDist || 4.5)) {
+      /* 怕人：往反方向窜（贴太近也要跑，只有被堵住才停下） */
+      var step = (d < 0.9) ? 0 : o.speed * 2.1 * dt;
+      var n = norm2(dx, dz);
+      npcMove(g, n.x * step, n.z * step, o.radius);
+      faceToward(g, dx, dz, dt, 6);
+      o.bob = Math.abs(Math.sin(o.phase * 15)) * 0.05;
+      o.hide = 0;
+    } else {
+      /* 没人管它，就在街上溜达 */
+      o.waitT += dt;
+      if (!o.tx || o.waitT > 2.6 || Math.hypot(g.position.x - o.tx, g.position.z - o.tz) < 0.7) {
+        o.waitT = 0;
+        o.tx = (Math.random() - 0.5) * 13;          /* 街上 x[-6.5,6.5] */
+        o.tz = o.homeZ + (Math.random() - 0.5) * 16;
+      }
+      var ax = o.tx - g.position.x, az = o.tz - g.position.z;
+      var ad = Math.hypot(ax, az);
+      if (ad > 0.25) {
+        var st = Math.min(o.speed * 0.55 * dt, ad);
+        var n2 = norm2(ax, az);
+        npcMove(g, n2.x * st, n2.z * st, o.radius);
+        faceToward(g, ax, az, dt, 4);
+      }
+      o.bob = Math.abs(Math.sin(o.phase * 5)) * 0.02;
+    }
+    /* 贴墙躲起来的时候压低身子 */
+    g.position.y = o.baseY + o.bob - (d < 1.9 ? 0.10 : 0);
+  }
+
   /* ---- 每帧更新 NPC ---- */
   function updateNpcs(dt, now) {
     for (var i = 0; i < npcs.length; i++) {
@@ -733,6 +785,7 @@
       if (o.kind === 'flee')  { updateFleer(o, dt); continue; }
       if (o.kind === 'approach') { updateApproacher(o, dt); continue; }
       if (o.kind === 'returnHome') { updateReturnHome(o, dt); continue; }
+      if (o.kind === 'animal') { updateAnimal(o, dt); continue; }
 
       if (o.path) {
         /* 巡逻：朝下一个路点走 */
@@ -1317,6 +1370,7 @@
     interact: registerInteract,
     makeNpc: makeNpc, makePatrol: makePatrol, makeStatic: makeStatic,
     makeApproach: makeApproach,
+    makeAnimal: makeAnimal,
     get player() { return player; },
     get npcs() { return npcs; },
     get blockers() { return blockers; },
@@ -1614,6 +1668,7 @@
     makePatrol: makePatrol,
     makeStatic: makeStatic,
     makeApproach: makeApproach,
+    makeAnimal: makeAnimal,
     registerInteract: registerInteract
   };
 

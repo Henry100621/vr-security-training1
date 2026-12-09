@@ -1102,6 +1102,44 @@
   }
 
   /* ================================================================
+     取款机
+     ================================================================ */
+  VR.useAtm = async function () {
+    var g = VR.game;
+    var ans = await VR.dialogue.open({
+      who: '取款机', tone: 'shop',
+      text: '卡里的余额：' + (g.bank || 0) + ' 块。' +
+            '（存着的钱每天有 ' + Math.round(VR.CYCLE.bankRate * 100) + '% 利息）',
+      choices: [
+        { label: '取 500 块', value: 'w500' },
+        { label: '取 2000 块', value: 'w2000' },
+        { label: '存 1000 块进去', value: 'd1000' },
+        { label: '把身上的钱都存起来', value: 'dall' },
+        { label: '查询余额', value: 'q' },
+        { label: '不取了。', value: 'no' }
+      ]
+    });
+    if (ans === 'w500') VR.economy.bankWithdraw(500);
+    else if (ans === 'w2000') VR.economy.bankWithdraw(2000);
+    else if (ans === 'd1000') VR.economy.bankDeposit(1000);
+    else if (ans === 'dall') VR.economy.bankDeposit(g.money);
+    else if (ans === 'q') {
+      await VR.dialogue.open({
+        who: '取款机', tone: 'shop',
+        text: '卡里 ' + (g.bank || 0) + ' 块，身上 ' + g.money + ' 块。',
+        choices: [{ label: '好。', value: 'ok' }]
+      });
+      return;
+    } else return;
+    VR.economy.updateHud();
+    await VR.dialogue.open({
+      who: '取款机', tone: 'shop',
+      text: '好了。卡里 ' + (g.bank || 0) + ' 块，身上 ' + g.money + ' 块。',
+      choices: [{ label: '谢谢。', value: 'ok' }]
+    });
+  };
+
+  /* ================================================================
      银行：存钱有利息
      ================================================================ */
   async function bankMenu() {
