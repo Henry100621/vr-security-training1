@@ -455,5 +455,66 @@
     g.closePath();
   }
 
+  /* ---------- 床 ---------- */
+  P.bed = function (ctx, o) {
+    var M = ctx.M;
+    var g = ctx.group(o.x, 0, o.z, o.ry || 0);
+    ctx.part(g, 1.4, 0.35, 2.1, M.wood, 0, 0.18, 0);
+    ctx.part(g, 1.35, 0.22, 2.0, M.paper, 0, 0.45, 0);
+    ctx.part(g, 1.35, 0.10, 1.2, ctx.mat(0xb9c6cf), 0, 0.58, 0.30);
+    ctx.part(g, 0.9, 0.16, 0.4, M.paper, 0, 0.62, -0.75);
+    ctx.part(g, 1.5, 0.9, 0.12, M.wood, 0, 0.60, -1.05);
+    ctx.blockGroup(g);
+    return g;
+  };
+
+  /* ---------- 街边店铺（正面朝本地 -Z） ----------
+     o: { x, z, ry, w, d, h, name, sign(招牌色), wall, accent }
+     返回 { group, door, doorGroup } —— doorGroup 可以注册成交互对象 */
+  P.shopfront = function (ctx, o) {
+    var M = ctx.M;
+    var w = o.w || 10, d = o.d || 8, h = o.h || 7.5;
+    var g = ctx.group(o.x, 0, o.z, o.ry || 0);
+    var fz = -d / 2;
+
+    ctx.part(g, w, h, d, o.wall || M.brick, 0, h / 2, 0);
+    ctx.part(g, w + 0.5, 0.45, d + 0.5, M.roof, 0, h + 0.22, 0);
+    ctx.part(g, w + 0.2, 0.5, 0.25, M.trim, 0, h + 0.5, d / 2 - 0.1);
+
+    /* 一层：门 + 橱窗
+       门要挂在楼房的组下面，才会跟着楼一起转到位 */
+    var door = new ctx.T.Group();
+    door.position.set(0, 0, fz - 0.02);
+    g.add(door);
+    ctx.part(door, 1.7, 2.7, 0.14, M.wood, 0, 1.35, 0);
+    ctx.part(door, 1.9, 0.16, 0.24, M.trim, 0, 2.78, -0.02);
+    ctx.part(door, 0.10, 0.10, 0.10, M.metal, 0.55, 1.25, -0.10);   /* 门把手 */
+    ctx.part(door, 1.5, 0.5, 0.06, M.glass, 0, 2.05, -0.09);
+    ctx.part(g, 0.9, 2.7, 0.14, M.wood, -w / 2 + 1.4, 1.35, fz - 0.02);  /* 侧门 */
+    ctx.part(g, w - 3.4, 2.0, 0.12, M.glass, 1.6, 1.35, fz - 0.04);
+    ctx.part(g, w - 3.2, 0.14, 0.26, M.trim, 1.6, 0.38, fz - 0.08);
+
+    /* 招牌 */
+    var signM = o.sign || M.teal;
+    ctx.part(g, Math.min(w - 0.8, 6.0), 0.95, 0.16, signM, 0, 3.55, fz - 0.12);
+    ctx.part(g, Math.min(w - 2.0, 4.0), 0.22, 0.05, M.paper, 0, 3.62, fz - 0.22);
+    /* 台阶 */
+    ctx.part(g, w - 1.0, 0.12, 0.8, M.concrete, 0, 0.06, fz - 0.4);
+
+    /* 二层以上：窗 */
+    var rows = Math.max(0, Math.floor((h - 3.6) / 2.8));
+    for (var r = 0; r < rows; r++) {
+      for (var cx = -w / 2 + 1.6; cx < w / 2 - 0.9; cx += 2.6) {
+        ctx.part(g, 1.3, 1.5, 0.14, M.window2, cx, 5.3 + r * 2.8, fz - 0.05);
+        ctx.part(g, 1.5, 0.14, 0.26, M.trim, cx, 4.48 + r * 2.8, fz - 0.10);
+      }
+    }
+    /* 空调外机 */
+    if (rows > 0) ctx.part(g, 0.85, 0.65, 0.5, M.trim, -w / 2 + 1.8, 4.6, fz - 0.45);
+
+    ctx.blockGroup(g);
+    return { group: g, door: door, focus: new ctx.T.Vector3(0, 1.40, -0.12) };
+  };
+
   VR.props = P;
 })(window.VR = window.VR || {});

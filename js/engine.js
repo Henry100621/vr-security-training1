@@ -10,6 +10,7 @@
 
   var T = null;
   var renderer, scene, camera, raycaster, controls, avatar;
+  var hungerPips3D = [];
   var interactRoots = {};      // tipKey -> { group, focus(Vector3 局部), onInteract? }
   var blockers = [];           // Box3 碰撞体
   var occluders = [];          // Mesh，用于遮挡射线
@@ -955,25 +956,45 @@
   }
 
   /* 灯光预设：室内 / 户外黄昏 / 仓库 */
+  /* 灯光参数 —— 昼夜变化时按这个在白天/夜晚之间插值 */
+  var lightRefs = null;
   function applyLook(look) {
     look = look || {};
-    scene.background = new T.Color(look.bg != null ? look.bg : 0xeef0f1);
+    var bg = new T.Color(look.bg != null ? look.bg : 0xeef0f1);
+    scene.background = bg.clone();
     scene.fog = new T.Fog(look.fog != null ? look.fog : 0xeef0f1, look.fogNear || 30, look.fogFar || 72);
-    if (look.sun) {
-      scene.add(new T.AmbientLight(0xffffff, look.amb != null ? look.amb : 0.70));
-      scene.add(new T.HemisphereLight(0xffffff, 0xdadad4, look.hemi != null ? look.hemi : 0.26));
-      var key = new T.DirectionalLight(0xffffff, look.key != null ? look.key : 0.20);
-      key.position.set(8, 16, 10); scene.add(key);
-      var fill = new T.DirectionalLight(0xffffff, look.fill != null ? look.fill : 0.12);
-      fill.position.set(-10, 8, -8); scene.add(fill);
-    } else {
-      scene.add(new T.AmbientLight(0xffffff, 0.70));
-      scene.add(new T.HemisphereLight(0xffffff, 0xdadad4, 0.26));
-      var k2 = new T.DirectionalLight(0xffffff, 0.20);
-      k2.position.set(8, 16, 10); scene.add(k2);
-      var f2 = new T.DirectionalLight(0xffffff, 0.12);
-      f2.position.set(-10, 8, -8); scene.add(f2);
-    }
+    var amb = new T.AmbientLight(0xffffff, look.amb != null ? look.amb : 0.70);
+    var hemi = new T.HemisphereLight(0xffffff, 0xdadad4, look.hemi != null ? look.hemi : 0.26);
+    var key = new T.DirectionalLight(0xffffff, look.key != null ? look.key : 0.20);
+    key.position.set(8, 16, 10);
+    var fill = new T.DirectionalLight(0xffffff, look.fill != null ? look.fill : 0.12);
+    fill.position.set(-10, 8, -8);
+    scene.add(amb); scene.add(hemi); scene.add(key); scene.add(fill);
+    lightRefs = {
+      amb: amb, hemi: hemi, key: key, fill: fill,
+      dayBg: bg,
+      nightBg: new T.Color(look.nightBg != null ? look.nightBg : 0x111a26),
+      dayFog: new T.Color(look.fog != null ? look.fog : 0xeef0f1),
+      nightFog: new T.Color(look.nightFog != null ? look.nightFog : 0x141d28),
+      ambI: amb.intensity, hemiI: hemi.intensity,
+      keyI: key.intensity, fillI: fill.intensity
+    };
+    setDaylight(VR.game ? (VR.game.darkness || 0) : 0);
+  }
+
+  /* 昼夜：t = 0 白天，1 深夜。颜色和亮度都要慢慢变，不能一下子切换 */
+  function setDaylight(t) {
+    if (!lightRefs) return;
+    t = Math.max(0, Math.min(1, t));
+    scene.background.copy(lightRefs.dayBg).lerp(lightRefs.nightBg, t);
+    scene.fog.color.copy(lightRefs.dayFog).lerp(lightRefs.nightFog, t);
+    lightRefs.amb.intensity = lightRefs.ambI * (1 - t * 0.78);
+    lightRefs.hemi.intensity = lightRefs.hemiI * (1 - t * 0.72);
+    lightRefs.key.intensity = lightRefs.keyI * (1 - t * 0.92);
+    lightRefs.fill.intensity = lightRefs.fillI * (1 - t * 0.80);
+    /* 夜里给一点冷月光，别什么都看不见 */
+    lightRefs.hemi.color.setHex(t > 0.5 ? 0x6a7c96 : 0xffffff);
+    lightRefs.hemi.groundColor.setHex(t > 0.5 ? 0x2a3340 : 0xdadad4);
   }
 
   /* ---------- 淡入淡出 ---------- */
@@ -1062,6 +1083,18 @@
     aLegL.position.set(-0.16, 0.46, 0); avatar.add(aLegL);
     var aLegR = new T.Mesh(new T.CapsuleGeometry(0.125, 0.78, 4, 10), M.pants);
     aLegR.position.set(0.16, 0.46, 0); avatar.add(aLegR);
+    /* 头顶的饥饿度条 —— 第三人称时能直接看见自己饿不饿 */
+    hungerPips3D = [];
+    var hungerBar = new T.Group();
+    hungerBar.position.set(0, 2.32, 0);
+    avatar.add(hungerBar);
+    for (var hp = 0; hp < 10; hp++) {
+      var pip = new T.Mesh(new T.BoxGeometry(0.075, 0.075, 0.02),
+        new T.MeshBasicMaterial({ color: 0xd8a13c }));
+      pip.position.set(-0.40 + hp * 0.09, 0, 0);
+      hungerBar.add(pip);
+      hungerPips3D.push(pip);
+    }
     avatar.visible = false;
     scene.add(avatar);
 
@@ -1192,6 +1225,7 @@
     el.querySelector('.go-body').textContent = body;
     el.classList.add('show');
     locked = true;
+    if (VR.onGameOver) VR.onGameOver();
   }
 
   /* ---------- 危险提示：横幅 + 提示面板 ---------- */
@@ -1251,6 +1285,14 @@
     get controls() { return controls; },
     get mode() { return mode; },
     setMode: setMode,
+    setDaylight: setDaylight,
+    setHunger: function (n) {
+      for (var i = 0; i < hungerPips3D.length; i++) {
+        var on = i < n;
+        hungerPips3D[i].material.color.setHex(on ? (n <= 3 ? 0xc0392b : 0xd8a13c) : 0x4a4a46);
+        hungerPips3D[i].scale.setScalar(on ? 1 : 0.75);
+      }
+    },
     setLocked: function (v) { locked = v; },
     get locked() { return locked; },
     hideTip: hideTip,

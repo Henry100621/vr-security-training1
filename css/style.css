@@ -285,3 +285,109 @@ h1{ font-size:17px; font-weight:600; letter-spacing:.01em; }
 .phone-note{ margin-top:10px; font-size:11px; color:#787d84; }
 
 @media (prefers-reduced-motion:reduce){ .tip,.hint{ transition:none; } }
+
+/* ================================================================
+   左上角：钱 / 时间
+   ================================================================ */
+.hud-tl{
+  position:absolute; left:18px; top:16px; z-index:30;
+  display:flex; flex-direction:column; gap:5px;
+  padding:10px 14px 11px; min-width:132px;
+  background:rgba(250,250,247,.90); border:1px solid var(--rule);
+  border-radius:11px; box-shadow:0 5px 16px rgba(0,0,0,.10);
+  font-size:13px; color:var(--ink);
+}
+.hud-money{ display:flex; align-items:baseline; gap:3px; font-size:22px; font-weight:600; letter-spacing:.01em; }
+.hud-yuan{ font-size:15px; color:var(--accent); }
+.hud-money.flash{ animation: moneyFlash .5s ease; }
+@keyframes moneyFlash{ 0%{ color:var(--accent); } 100%{ color:var(--ink); } }
+.hud-clock{ display:flex; justify-content:space-between; gap:10px; font-size:12px; color:#6c6c66; }
+.hud-phase.night{ color:#3f5b86; font-weight:600; }
+.hud-clockbar{ height:4px; border-radius:3px; background:#dedcd5; overflow:hidden; }
+.hud-clockbar span{ display:block; height:100%; width:0%; background:var(--accent); transition:width .4s linear; }
+.hud-clockbar span.night{ background:#3f5b86; }
+
+/* ================================================================
+   玩家上方：饥饿度
+   ================================================================ */
+.hunger{
+  position:absolute; left:50%; top:92px; transform:translateX(-50%); z-index:28;
+  display:flex; align-items:center; gap:8px;
+  padding:5px 11px; background:rgba(250,250,247,.82);
+  border:1px solid var(--rule); border-radius:20px;
+  font-size:11px; color:#6c6c66; pointer-events:none;
+}
+.hunger-label{ letter-spacing:.08em; }
+.hunger-pips{ display:flex; gap:3px; }
+.hunger-pips i{
+  display:block; width:9px; height:9px; border-radius:2px;
+  background:#d8d5cc; border:1px solid #c6c3b8;
+}
+.hunger-pips i.on{ background:#d8a13c; border-color:#b9862c; }
+.hunger-pips i.low{ background:#c0392b; border-color:#8f2b1f; }
+.hunger.hungry{ animation: hungryPulse 1.1s ease-in-out infinite; }
+@keyframes hungryPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.55; } }
+
+/* ================================================================
+   商店 / 银行 / 箱子 面板
+   ================================================================ */
+.panel{
+  position:absolute; inset:0; z-index:50; display:flex;
+  align-items:center; justify-content:center; padding:24px;
+  background:rgba(28,28,26,.38);
+}
+.panel[hidden]{ display:none; }
+.panel-box{
+  width:min(460px, 94%); max-height:82%; overflow:auto;
+  padding:20px 22px 18px;
+  background:#fbfaf7; border:1px solid var(--rule); border-radius:14px;
+  box-shadow:0 22px 56px rgba(0,0,0,.30);
+}
+.panel-box h3{ margin:0 0 3px; font-size:18px; }
+.panel-sub{ margin:0 0 10px; font-size:12px; color:#77766f; }
+.panel-money{ margin:0 0 12px; font-size:13px; color:#55544e; }
+.panel-money b{ font-size:17px; color:var(--accent); }
+.panel-list{ display:flex; flex-direction:column; gap:7px; margin-bottom:14px; }
+.panel-row{
+  display:flex; align-items:center; gap:10px;
+  padding:8px 10px; border:1px solid var(--rule); border-radius:9px; background:#f7f6f2;
+}
+.panel-row .ico{ font-size:19px; }
+.panel-row .nm{ flex:1; font-size:13px; }
+.panel-row .nm small{ display:block; color:#8b8a83; font-size:11px; }
+.panel-row .pr{ font-size:13px; font-weight:600; color:#55544e; }
+.panel-row button{
+  font:inherit; font-size:12px; cursor:pointer; padding:6px 12px;
+  border:1px solid var(--rule); border-radius:7px; background:#fff; color:var(--ink);
+}
+.panel-row button:hover{ background:#eceae4; }
+.panel-row button:disabled{ opacity:.45; cursor:default; }
+.panel-row button.sell{ border-color:#c8b49a; color:#8a6a3c; }
+.panel-empty{ padding:14px; text-align:center; color:#8b8a83; font-size:12px; border:1px dashed var(--rule); border-radius:9px; }
+.panel-close{
+  width:100%; font:inherit; font-size:13px; cursor:pointer; padding:10px;
+  border:1px solid var(--rule); border-radius:9px; background:#eeede8; color:var(--ink);
+}
+.panel-close:hover{ background:#e4e2db; }
+
+/* 背包满了的提示 */
+.panel-row.replace{ background:#fdf6ec; border-color:#e3cfa6; }
+.panel-row.replace button{ border-color:#c8a86a; }
+
+/* ================================================================
+   干活进度
+   ================================================================ */
+.work{
+  position:absolute; inset:0; z-index:48; display:flex;
+  align-items:center; justify-content:center; pointer-events:none;
+}
+.work[hidden]{ display:none; }
+.work-box{
+  width:min(320px, 84%); padding:18px 20px; text-align:center;
+  background:rgba(251,250,247,.95); border:1px solid var(--rule);
+  border-radius:13px; box-shadow:0 14px 36px rgba(0,0,0,.24);
+}
+.work-title{ margin:0 0 10px; font-size:14px; }
+.work-track{ height:8px; border-radius:5px; background:#dedcd5; overflow:hidden; }
+.work-fill{ display:block; height:100%; width:0%; background:var(--accent); }
+.work-note{ margin:9px 0 0; font-size:12px; color:#77766f; }

@@ -153,7 +153,7 @@
       ctx.part(exitG, 1.1, 0.12, 0.03, M.paper, -0.1, 2.44, 0.04);
       ctx.hotspot(8.2, -3.4, 0.55);
       ctx.interact('warehouseExit', exitG, new ctx.T.Vector3(0, 2.4, 0.08), function () {
-        VR.engine.loadScene('block');
+        VR.engine.loadScene('town', { spawn: { x: 0, z: 24.0, yaw: 0 } });
         VR.engine.showBanner('你逃出来了', '回到小镇 —— 以后别跟陌生人走');
       });
       VR.TIPS.warehouseExit = {

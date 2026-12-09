@@ -25,6 +25,22 @@
   <span class="reticle" id="reticle"></span>
   <p class="hint" id="hint"></p>
 
+  <!-- 左上角：钱 / 时间 -->
+  <div class="hud-tl" id="hudTL">
+    <div class="hud-money"><span class="hud-yuan">¥</span><span id="hudMoney">10000</span></div>
+    <div class="hud-clock">
+      <span id="hudDay">第 1 天</span>
+      <span class="hud-phase" id="hudPhase">白天</span>
+    </div>
+    <div class="hud-clockbar"><span id="hudClockFill"></span></div>
+  </div>
+
+  <!-- 玩家上方：饥饿度 -->
+  <div class="hunger" id="hungerBar">
+    <span class="hunger-label">饥饿</span>
+    <span class="hunger-pips" id="hungerPips"></span>
+  </div>
+
   <div class="css3d" id="css3d" hidden>
     <div class="css-room" id="cssRoom">
       <div class="css-floor"></div>
@@ -86,15 +102,47 @@
       <p class="phone-note">按 Esc 关闭</p>
     </div>
   </div>
+
+  <!-- 商店 / 银行 界面 -->
+  <div class="panel" id="shopPanel" hidden>
+    <div class="panel-box">
+      <h3 id="shopTitle">商店</h3>
+      <p class="panel-sub" id="shopSub"></p>
+      <p class="panel-money">我的钱 <b>¥<span id="shopMoney">0</span></b></p>
+      <div class="panel-list" id="shopList"></div>
+      <button type="button" class="panel-close" id="shopClose">离开（Esc）</button>
+    </div>
+  </div>
+
+  <!-- 家里的箱子 -->
+  <div class="panel" id="storePanel" hidden>
+    <div class="panel-box">
+      <h3>家里的箱子</h3>
+      <p class="panel-sub">多余的东西放这儿，丢了也不心疼</p>
+      <div class="panel-list" id="storeList"></div>
+      <button type="button" class="panel-close" id="storeClose">关上（Esc）</button>
+    </div>
+  </div>
+
+  <!-- 干活进度 -->
+  <div class="work" id="workPanel" hidden>
+    <div class="work-box">
+      <p class="work-title" id="workTitle">正在干活…</p>
+      <div class="work-track"><span class="work-fill" id="workFill"></span></div>
+      <p class="work-note" id="workNote"></p>
+    </div>
+  </div>
 </main>
 
 <script src="js/engine.js"></script>
 <script src="js/inventory.js"></script>
 <script src="js/dialogue.js"></script>
+<script src="js/items.js"></script>
 <script src="js/props.js"></script>
+<script src="js/economy.js"></script>
 <script src="js/scenes/station.js"></script>
-<script src="js/scenes/block.js"></script>
 <script src="js/scenes/town.js"></script>
+<script src="js/scenes/interior.js"></script>
 <script src="js/scenes/outskirts.js"></script>
 <script src="js/scenes/warehouse.js"></script>
 <script src="js/scenes/train.js"></script>

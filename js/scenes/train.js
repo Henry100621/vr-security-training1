@@ -136,7 +136,7 @@
       ctx.hotspot(0, -5.4, 0.6);
       ctx.interact('trainExit', doorOut, new ctx.T.Vector3(0, 2.35, 0.1), function () {
         VR.engine.fadeOut(600, function () {
-          VR.engine.loadScene('town', { instant: true, spawn: { x: 0, z: 20.0, yaw: 0 } });
+          VR.engine.loadScene('town', { instant: true, spawn: { x: 0, z: 24.0, yaw: 0 } });
           VR.engine.fadeIn(500);
           VR.engine.showBanner('青石巷小区', '到了 —— 一个陌生的小区，先认路');
         });

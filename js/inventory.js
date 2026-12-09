@@ -2,25 +2,52 @@
    玩家仓库栏 + 手机
    —— 10 个格子，物品可以在格子之间自由移动
    —— 数字键 1~9 / 0 打开对应格子
-   —— 手机里���报警电话，打出去警察会来
+   —— 手机里有报警电话，打出去警察会来
+   —— 买来的东西进这 10 格；家里还有箱子可以存更多
    ================================================================ */
 (function (VR) {
   'use strict';
 
   var SLOTS = 10;
-  var slots = [];        // 每格：null 或 { id, name, icon, desc, action? }
+  var slots = [];        // 身上的 10 格：null 或物品
+  var store = [];        // 家里的箱子：最多 20 格
+  var storeCap = 0;
   var hand = null;       // 拿在手上的物品
   var selected = -1;     // 当前打开的格子
   var barEl, popEl, popTitle, popBody, phoneEl, phoneCall;
+  var onChange = null;   /* 外部（商店界面）用：格子变了就刷新 */
 
-  /* ---------- 物品定义 ---------- */
-  var ITEMS = {
-    phone: {
-      id: 'phone', name: '手机', icon: '📱',
-      desc: '一部旧手机，屏幕上只有一个号码 —— 报警电话 110。',
-      usable: true
-    }
-  };
+  function item(id) {
+    var d = VR.ITEMS[id];
+    if (!d) return null;
+    return { id: id, name: d.name, icon: d.icon, value: d.value, desc: d.desc, food: d.food };
+  }
+
+  /* ---------- 初始化 ---------- */
+  function init() {
+    grabDom();
+    slots = [];
+    for (var i = 0; i < SLOTS; i++) slots.push(null);
+    slots[0] = item('phone');        /* 手机在第 1 格 */
+    store = [];
+    storeCap = 0;
+    hand = null;
+    selected = -1;
+    renderBar();
+    document.addEventListener('keydown', onKey);
+    if (phoneCall) phoneCall.addEventListener('click', callPolice);
+    document.addEventListener('click', function (e) {
+      if (popEl && !popEl.hidden && !popEl.contains(e.target) &&
+          !(barEl && barEl.contains(e.target))) closeSlot();
+    });
+    /* Esc：先关手机，再关格子提示 */
+    document.addEventListener('keydown', function (e) {
+      if (e.code !== 'Escape') return;
+      if (VR.dialogue && VR.dialogue.isOpen && VR.dialogue.isOpen()) return;
+      if (phoneEl && !phoneEl.hidden) { e.preventDefault(); closePhone(); return; }
+      if (popEl && !popEl.hidden) { e.preventDefault(); closeSlot(); }
+    });
+  }
 
   function grabDom() {
     barEl     = document.getElementById('invBar');
@@ -42,7 +69,8 @@
       d.className = 'inv-slot' + (i === selected ? ' open' : '') + (it ? ' has' : '');
       d.innerHTML = '<span class="inv-key">' + (i === 9 ? 0 : i + 1) + '</span>' +
                     '<span class="inv-icon">' + (it ? it.icon : '') + '</span>' +
-                    '<span class="inv-name">' + (it ? it.name : '') + '</span>';
+                    '<span class="inv-name">' + (it ? it.name : '') + '</span>' +
+                    (it ? '<span class="inv-val">¥' + it.value + '</span>' : '');
       d.addEventListener('click', function (e) { e.stopPropagation(); openSlot(i); });
       barEl.appendChild(d);
     }
@@ -50,9 +78,11 @@
       var h = document.createElement('div');
       h.className = 'inv-hand';
       h.innerHTML = '<span class="inv-key">手持</span><span class="inv-icon">' + hand.icon + '</span>' +
-                    '<span class="inv-name">' + hand.name + '</span>';
+                    '<span class="inv-name">' + hand.name + '</span>' +
+                    '<span class="inv-val">¥' + hand.value + '</span>';
       barEl.appendChild(h);
     }
+    if (onChange) onChange();
   }
 
   /* ---------- 打开某格 ---------- */
@@ -65,12 +95,15 @@
     var html = '';
     if (it) {
       html += '<p class="slot-desc">' + it.desc + '</p>';
+      html += '<p class="slot-price">价值 ¥' + it.value + '</p>';
       html += '<div class="slot-actions">';
       if (hand && hand.id === it.id) {
         html += '<button type="button" data-act="put">放回这一格</button>';
       } else if (!hand) {
         html += '<button type="button" data-act="take">取出</button>';
-        if (it.usable) html += '<button type="button" data-act="use">使用</button>';
+        if (it.id === 'phone') html += '<button type="button" data-act="use">使用</button>';
+        else if (it.food) html += '<button type="button" data-act="eat">吃掉</button>';
+        if (storeCap > 0) html += '<button type="button" data-act="store">放进箱子</button>';
       } else {
         html += '<button type="button" data-act="swap">和手持的交换</button>';
       }
@@ -90,6 +123,18 @@
         else if (act === 'put') { if (hand) { slots[i] = hand; hand = null; } }
         else if (act === 'swap') { var tmp = slots[i]; slots[i] = hand; hand = tmp; }
         else if (act === 'use') { closeSlot(); useItem(slots[i]); return; }
+        else if (act === 'eat') {
+          closeSlot();
+          VR.eat && VR.eat(slots[i]);
+          return;
+        }
+        else if (act === 'store') {
+          var moved = putInStore(slots[i]);
+          if (moved) slots[i] = null;
+          closeSlot();
+          if (!moved) VR.engine && VR.engine.showBanner('箱子放不下', '先把箱子里的东西取出来');
+          return;
+        }
         openSlot(i);
       });
     });
@@ -101,10 +146,15 @@
     renderBar();
   }
 
-  /* ---------- 使用物品（手机） ---------- */
+  /* ---------- 使用 / 吃 ---------- */
   function useItem(it) {
     if (!it) return;
     if (it.id === 'phone') { openPhone(); return; }
+  }
+  function eatItem(it) {
+    if (!it) return;
+    if (!it.food) return;
+    VR.eat && VR.eat(it);
   }
 
   /* ---------- 手机 ---------- */
@@ -130,6 +180,7 @@
   /* ---------- 键盘 ---------- */
   function onKey(e) {
     if (VR.dialogue && VR.dialogue.isOpen && VR.dialogue.isOpen()) return;  // 对话优先
+    if (VR.ui && VR.ui.isOpen && VR.ui.isOpen()) return;                   // 商店界面优先
     var idx = null;
     if (e.code === 'Digit1') idx = 0;
     else if (e.code === 'Digit2') idx = 1;
@@ -147,47 +198,113 @@
     else openSlot(idx);
   }
 
-  /* ---------- 初始化 ---------- */
-  function init() {
-    grabDom();
-    slots = [];
-    for (var i = 0; i < SLOTS; i++) slots.push(null);
-    slots[0] = ITEMS.phone;      // 手机在第 1 格
-    hand = null;
-    selected = -1;
+  /* ================================================================
+     买 / 卖 / 存
+     ================================================================ */
+  function freeSlot() {
+    for (var i = 0; i < SLOTS; i++) if (!slots[i]) return i;
+    return -1;
+  }
+
+  /* 买东西：返回 {ok:true} 或 {ok:false, reason:'full'|'noMoney'|'bad'} */
+  function buy(id, price) {
+    var it = item(id);
+    if (!it) return { ok: false, reason: 'bad' };
+    if (VR.game.money < price) return { ok: false, reason: 'noMoney' };
+    var i = freeSlot();
+    if (i < 0) return { ok: false, reason: 'full' };
+    slots[i] = it;
+    VR.game.money -= price;
     renderBar();
-    document.addEventListener('keydown', onKey);
-    if (phoneCall) phoneCall.addEventListener('click', callPolice);
-    document.addEventListener('click', function (e) {
-      if (popEl && !popEl.hidden && !popEl.contains(e.target) &&
-          !(barEl && barEl.contains(e.target))) closeSlot();
-    });
-    /* Esc：先关手机，再关格子提示 */
-    document.addEventListener('keydown', function (e) {
-      if (e.code !== 'Escape') return;
-      if (VR.dialogue && VR.dialogue.isOpen && VR.dialogue.isOpen()) return;
-      if (phoneEl && !phoneEl.hidden) { e.preventDefault(); closePhone(); return; }
-      if (popEl && !popEl.hidden) { e.preventDefault(); closeSlot(); }
-    });
+    return { ok: true, slot: i, item: it };
+  }
+
+  /* 顶掉指定格子，买新东西 */
+  function buyReplace(id, price, slotIndex) {
+    var it = item(id);
+    if (!it || slotIndex < 0 || slotIndex >= SLOTS) return { ok: false, reason: 'bad' };
+    if (VR.game.money < price) return { ok: false, reason: 'noMoney' };
+    slots[slotIndex] = it;
+    VR.game.money -= price;
+    renderBar();
+    return { ok: true, slot: slotIndex, item: it };
+  }
+
+  /* 卖掉身上的东西（按价值六折收） */
+  function sell(slotIndex) {
+    if (slotIndex < 0 || slotIndex >= SLOTS) return { ok: false };
+    var it = slots[slotIndex];
+    if (!it) return { ok: false };
+    var price = Math.floor(it.value * 0.6);
+    VR.game.money += price;
+    slots[slotIndex] = null;
+    renderBar();
+    return { ok: true, price: price, item: it };
+  }
+
+  /* 箱子 */
+  function setStoreCap(n) {
+    storeCap = n;
+    while (store.length < storeCap) store.push(null);
+    if (store.length > storeCap) store.length = storeCap;
+  }
+  function putInStore(it) {
+    if (!it || storeCap <= 0) return false;
+    for (var i = 0; i < store.length; i++) {
+      if (!store[i]) { store[i] = it; return true; }
+    }
+    return false;
+  }
+  function takeFromStore(i) {
+    if (i < 0 || i >= store.length || !store[i]) return null;
+    var it = store[i];
+    var f = freeSlot();
+    if (f < 0) return null;
+    store[i] = null;
+    slots[f] = it;
+    renderBar();
+    return it;
+  }
+
+  /* 最值钱的东西（被小偷盯上的目标） */
+  function mostValuable() {
+    var best = null, bi = -1;
+    for (var i = 0; i < SLOTS; i++) {
+      if (!slots[i]) continue;
+      if (!best || slots[i].value > best.value) { best = slots[i]; bi = i; }
+    }
+    return { item: best, slot: bi };
   }
 
   VR.inventory = {
     init: init,
     slots: function () { return slots; },
+    store: function () { return store; },
+    storeCap: function () { return storeCap; },
     hand: function () { return hand; },
     has: function (id) {
       if (hand && hand.id === id) return true;
       return slots.some(function (s) { return s && s.id === id; });
     },
     give: function (id, toSlot) {
-      var it = ITEMS[id]; if (!it) return;
-      var i = (toSlot === undefined) ? 0 : toSlot;
+      var it = item(id); if (!it) return;
+      var i = (toSlot === undefined) ? freeSlot() : toSlot;
+      if (i < 0) return;
       slots[i] = it;
       renderBar();
     },
     closeSlot: closeSlot,
     closePhone: closePhone,
-    openSlot: openSlot
+    openSlot: openSlot,
+    buy: buy,
+    buyReplace: buyReplace,
+    sell: sell,
+    freeSlot: freeSlot,
+    setStoreCap: setStoreCap,
+    putInStore: putInStore,
+    takeFromStore: takeFromStore,
+    mostValuable: mostValuable,
+    onChange: function (fn) { onChange = fn; }
   };
 
 })(window.VR = window.VR || {});

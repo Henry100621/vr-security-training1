@@ -1,212 +1,170 @@
 /* ================================================================
-   场景：小镇主街
-   —— 站在站前街区的南头，往下走就是小镇的主街
-   —— 主街上有店铺、居民楼、学校、公园、公交站
-   —— 镇子边缘有出镇的路，走出去就是"镇外"
+   场景：小镇街区（唯一的大街区）
+   —— 北头是火车站，前头是站前广场
+   —— 一条主街到底，两边全是能进去的店：
+      珠宝店 / 银行 / 面馆 / 公寓 / 旅店 / 公司
+      古玩店 / 书店 / 水果店 / 便利店 / 药店 / 典当行
+   —— 南头是出镇的路
    ================================================================ */
 (function (VR) {
   'use strict';
 
   VR.scenes = VR.scenes || {};
 
+  /* 沿街店铺：西边和东边各一排 */
+  var WEST = [
+    { id: 'jewel',   z: 13,  sign: 0xd8b34a },
+    { id: 'bank',    z: 2,   sign: 0x33475b },
+    { id: 'noodle',  z: -9,  sign: 0xb2745f },
+    { id: 'flat',    z: -20, sign: 0x5b8a7c },
+    { id: 'hotel',   z: -31, sign: 0x87905f },
+    { id: 'office',  z: -42, sign: 0x6a7b92 }
+  ];
+  var EAST = [
+    { id: 'antique', z: 13,  sign: 0x9c7f6c },
+    { id: 'bookshop',z: 2,   sign: 0x87905f },
+    { id: 'fruit',   z: -9,  sign: 0x6b8f5c },
+    { id: 'store',   z: -20, sign: 0x4f9d6a },
+    { id: 'pharmacy',z: -31, sign: 0x9fb4bd },
+    { id: 'pawn',    z: -42, sign: 0xd7a648 }
+  ];
+
   VR.scenes.town = {
-    title: '小镇主街',
-    subtitle: '顺着主街走 —— 店和人都在两边',
-    spawn: { x: 0, z: 20.0, yaw: 0 },
-    look: { bg: 0xd6e4ec, fog: 0xd6e4ec, fogNear: 30, fogFar: 108,
-            amb: 0.84, hemi: 0.30, key: 0.34, fill: 0.16 },
+    title: '小镇街区',
+    subtitle: '整条街都在这儿 —— 店、摊子、人，还有你住的地方',
+    spawn: { x: 0, z: 24.0, yaw: 0 },
+    look: { bg: 0xd6e4ec, fog: 0xd6e4ec, fogNear: 34, fogFar: 120,
+            amb: 0.84, hemi: 0.30, key: 0.34, fill: 0.16,
+            nightBg: 0x121a26, nightFog: 0x151f2c },
 
     build: function (ctx) {
       var T = ctx.T;
       var M = ctx.M;
       var P = VR.props;
+      var shoppers = [];
 
       /* ============================================================
-         地面：一条南北向的主街
-         —— 北头是横街，横街过去就是站前街区
+         地面：一条南北向的主街，北头是站前广场，南头是出镇口
          ============================================================ */
-      ctx.box(80, 0.4, 80, M.grass, 0, -0.2, 0);
-      ctx.box(13, 0.06, 62, M.asphalt, 0, 0.02, 0);         /* 主街 z[-31,31] */
-      ctx.box(60, 0.06, 8, M.asphalt, 0, 0.02, 12);        /* 北头横街 z[8,16] */
+      ctx.box(110, 0.4, 130, M.grass, 0, -0.2, -10);
+      ctx.box(10, 0.06, 84, M.asphalt, 0, 0.02, -12);          /* 主街 z[-54,30] */
+      ctx.box(18, 0.08, 9, M.concrete, 0, 0.04, 24);           /* 站前广场 */
 
       /* 人行道 */
       [-6.5, 6.5].forEach(function (sx) {
-        ctx.box(2.6, 0.09, 58, M.concrete, sx, 0.045, 0);
-      });
-      /* 横街两侧人行道 */
-      [-17.5, 17.5].forEach(function (sx) {
-        ctx.box(25, 0.09, 2.4, M.concrete, sx, 0.045, 17.2);   /* 北侧 z[16,18.4] */
-        ctx.box(25, 0.09, 2.4, M.concrete, sx, 0.045, 6.8);    /* 南侧 z[5.6,8] */
+        ctx.box(3.0, 0.09, 84, M.concrete, sx, 0.045, -12);
       });
       /* 路面中线 */
-      for (var lm = 0; lm < 24; lm++) {
-        ctx.box(0.16, 0.02, 1.5, M.paper, 0, 0.03, -20 + lm * 2);
+      for (var lm = 0; lm < 30; lm++) {
+        ctx.box(0.16, 0.02, 1.6, M.paper, 0, 0.03, -50 + lm * 2.6);
       }
-      /* 斑马线（横街口） */
-      for (var zx = 0; zx < 9; zx++) {
-        ctx.box(0.55, 0.02, 4.2, M.paper, -5.2 + zx * 1.3, 0.03, 12.0);
+      /* 斑马线 */
+      for (var zx = 0; zx < 8; zx++) {
+        ctx.box(0.55, 0.02, 4.2, M.paper, -3.85 + zx * 1.1, 0.03, 18.0);
+        ctx.box(0.55, 0.02, 4.2, M.paper, -3.85 + zx * 1.1, 0.03, -6.0);
+        ctx.box(0.55, 0.02, 4.2, M.paper, -3.85 + zx * 1.1, 0.03, -30.0);
       }
 
       /* ============================================================
-         往北 —— 站前街区（火车站门口的那条街）
-         牌子朝北，正对着从站前街区走过来的人
+         火车站（北头）
          ============================================================ */
-      var toBlock = ctx.group(0, 0, 17.2, 0);
-      ctx.part(toBlock, 0.16, 1.8, 0.16, M.metal, 0, 0.9, 0);
-      ctx.part(toBlock, 1.6, 0.6, 0.10, M.signGreen, 0, 1.95, 0);
-      ctx.part(toBlock, 1.1, 0.13, 0.03, M.paper, -0.06, 2.0, 0.06);
-      ctx.part(toBlock, 0.8, 0.11, 0.03, M.paper, -0.16, 1.80, 0.06);
-      ctx.blockGroup(toBlock);
-      ctx.hotspot(0, 17.8, 0.6, 0.13);
-      ctx.interact('toBlock', toBlock, new ctx.T.Vector3(0, 1.95, 0.08), function () {
-        VR.engine.loadScene('block', { spawn: { x: 0, z: -23.5, yaw: Math.PI } });
+      ctx.solid(16, 9.5, 10, M.concrete, 0, 4.75, 33);         /* 主体 z[28,38] */
+      ctx.box(17, 0.8, 11, M.trim, 0, 9.9, 33);
+      ctx.box(17, 0.4, 11, M.roof, 0, 10.5, 33);
+      ctx.box(3.0, 3.4, 3.0, M.concrete, 6.0, 12.0, 33);       /* 钟楼 */
+      ctx.box(1.5, 1.5, 0.12, M.paper, 6.0, 12.2, 31.45);
+      ctx.box(0.10, 0.85, 0.06, M.dark, 6.0, 12.5, 31.38);
+      /* 立面 */
+      ctx.box(9.0, 4.6, 0.30, M.glass, 0, 2.9, 27.85);
+      for (var mu = -4; mu <= 4; mu += 2) ctx.box(0.14, 4.6, 0.40, M.metal, mu, 2.9, 27.8);
+      ctx.box(9.4, 0.35, 0.6, M.trim, 0, 5.45, 27.75);
+      ctx.box(6.6, 1.3, 0.4, M.navy, 0, 6.5, 27.8);           /* 站名 */
+      ctx.box(4.8, 0.42, 0.06, M.paper, 0, 6.6, 27.58);
+      ctx.box(5.0, 0.75, 0.15, M.screen, 0, 4.8, 27.82);
+      /* 雨棚 */
+      ctx.box(13, 0.30, 4.4, M.trim, 0, 4.6, 26.2);
+      [-5.6, 5.6].forEach(function (px) {
+        [24.4, 28.0].forEach(function (pz) { ctx.box(0.30, 4.45, 0.30, M.metal, px, 2.22, pz); });
       });
-      VR.TIPS.toBlock = {
-        title: '站前街区',
-        body: '过了这条横街就是火车站。街上有店、有人、有灯，' +
-              '先站在人多的地方想清楚要去哪儿，再走。'
+      /* 出站门（玻璃门） */
+      var stDoor = ctx.group(0, 0, 27.86, 0);
+      ctx.part(stDoor, 4.4, 3.0, 0.10, ctx.mat(0xdff0f6, { transparent: true, opacity: 0.34 }), 0, 1.55, 0);
+      ctx.part(stDoor, 0.12, 3.0, 0.14, M.metal, -2.2, 1.55, 0);
+      ctx.part(stDoor, 0.12, 3.0, 0.14, M.metal, 2.2, 1.55, 0);
+      ctx.part(stDoor, 0.10, 1.2, 0.12, M.metal, -1.1, 1.30, -0.08);
+      ctx.part(stDoor, 0.10, 1.2, 0.12, M.metal, 1.1, 1.30, -0.08);
+      ctx.scene.add(stDoor);
+      ctx.hotspot(0, 26.6, 0.9);
+      ctx.interact('toStation', stDoor, new T.Vector3(0, 1.50, -0.10), function () {
+        VR.goStation();
+      });
+
+      /* ============================================================
+         沿街店铺
+         ============================================================ */
+      function addShop(list, side) {
+        for (var i = 0; i < list.length; i++) {
+          (function (info) {
+            var def = VR.SHOPS[info.id];
+            var ry = side < 0 ? -Math.PI / 2 : Math.PI / 2;
+            var gx = side < 0 ? -12 : 12;
+            var front = P.shopfront(ctx, {
+              x: gx, z: info.z, ry: ry, w: 10, d: 8, h: info.id === 'office' ? 9.5 : 7.5,
+              sign: ctx.mat(info.sign), wall: M.brick
+            });
+            /* 门可以按 —— 进去 */
+            var key = 'door_' + info.id;
+            ctx.hotspot(gx - side * 3.9, info.z, 0.75, 0.13);
+            ctx.interact(key, front.door, front.focus, function () {
+              VR.enterInterior(info.id);
+            });
+            VR.TIPS[key] = {
+              title: def.name,
+              body: '推门进去看看。店里的人可以聊天，也可以问他们这儿能不能打工。'
+            };
+          })(list[i]);
+        }
+      }
+      addShop(WEST, -1);
+      addShop(EAST, 1);
+
+      /* ============================================================
+         自家 —— 买了房子以后，这里就是你的门
+         ============================================================ */
+      var homeB = P.shopfront(ctx, {
+        x: -12.5, z: 23.5, ry: -Math.PI / 2, w: 9, d: 8, h: 6.5,
+        sign: ctx.mat(0x8a7286), wall: M.concrete
+      });
+      ctx.hotspot(-8.6, 23.5, 0.75, 0.13);
+      ctx.interact('door_home', homeB.door, homeB.focus, function () {
+        if (VR.game.house) VR.enterInterior('home');
+        else {
+          VR.engine.showBanner('这里是你自己的房子？', '还没买呢 —— 去银行问问房价');
+          VR.engine.showTip('houseHint');
+        }
+      });
+      VR.TIPS.door_home = {
+        title: '自家',
+        body: '有了自己的房子，门牌上会写你的名字。' +
+              '房里有床（能睡觉跳过晚上）和箱子（东西多的时候存起来）。'
+      };
+      VR.TIPS.houseHint = {
+        title: '还没有自己的房子',
+        body: '去街上的银行问问。房子不便宜，但买了就永远归你，' +
+              '家里有箱子，贵的首饰放进去比揣在身上安全。'
       };
 
       /* ============================================================
-         沿街商铺 —— 正面一律朝着主街
-         （西侧 ry = -PI/2，东侧 ry = PI/2）
+         出镇的路（南头）
          ============================================================ */
-      /* 西侧 */
-      P.shop(ctx, { x: -13.5, z: 1, ry: -Math.PI / 2, w: 12, d: 8, h: 7.0,
-                    wall: M.brick, roof: M.roof, sign: M.teal, awning: M.caution });
-      P.shop(ctx, { x: -13.5, z: -10, ry: -Math.PI / 2, w: 10, d: 8, h: 8.5,
-                    wall: M.brick, roof: M.roof, sign: M.caution, awning: M.terracotta });
-      P.shop(ctx, { x: -13.5, z: -21, ry: -Math.PI / 2, w: 12, d: 8, h: 6.0,
-                    wall: M.brick, roof: M.roof, sign: M.terracotta, awning: M.terracotta });
-      /* 东侧 */
-      P.shop(ctx, { x: 13.5, z: 1, ry: Math.PI / 2, w: 12, d: 8, h: 7.5,
-                    wall: M.brick, roof: M.roof, sign: M.paper, awning: M.paper });
-      P.shop(ctx, { x: 13.5, z: -10, ry: Math.PI / 2, w: 10, d: 8, h: 9.0,
-                    wall: M.brick, roof: M.roof, sign: M.navy, awning: M.signGreen });
-      P.shop(ctx, { x: 13.5, z: -21, ry: Math.PI / 2, w: 12, d: 8, h: 6.5,
-                    wall: M.brick, roof: M.roof, sign: M.terracotta, awning: M.caution });
-
-      /* 街角：横街路口的银行和便利店（面朝横街） */
-      P.shop(ctx, { x: -14.0, z: 20.5, ry: Math.PI, w: 12, d: 9, h: 8.0,
-                    wall: M.concrete, roof: M.roof, sign: M.navy, awning: M.navy });
-      P.shop(ctx, { x: 14.0, z: 20.5, ry: Math.PI, w: 11, d: 9, h: 6.5,
-                    wall: M.concrete, roof: M.roof, sign: M.signGreen, awning: M.signGreen });
-      /* 街角小摊 + 报刊亭 */
-      P.kiosk(ctx, { x: -8.6, z: 6.8, ry: Math.PI });
-      P.stall(ctx, { x: 8.8, z: 6.4, ry: -Math.PI / 2, w: 2.6 });
-
-      /* ============================================================
-         居民楼（小区外围，围出中间的空地）
-         ============================================================ */
-      function apartment(x, z, ry, w, d, h) {
-        var g = ctx.group(x, 0, z, ry);
-        ctx.part(g, w, h, d, M.brick, 0, h / 2, 0);
-        ctx.part(g, w + 0.4, 0.4, d + 0.4, M.roof, 0, h + 0.2, 0);
-        var rows = Math.floor((h - 3) / 2.6);
-        for (var r = 0; r < rows; r++) {
-          for (var cx = -w / 2 + 1.4; cx < w / 2 - 0.8; cx += 2.4) {
-            ctx.part(g, 1.1, 1.3, 0.14, M.window2, cx, 2.6 + r * 2.6, -d / 2 - 0.05);
-            ctx.part(g, 1.6, 0.14, 0.9, M.concrete, cx, 1.85 + r * 2.6, -d / 2 - 0.5);
-            ctx.part(g, 1.6, 0.85, 0.06, M.metal, cx, 2.2 + r * 2.6, -d / 2 - 0.95);
-          }
-        }
-        ctx.part(g, 1.8, 2.6, 0.16, M.metal, 0, 1.3, -d / 2 - 0.08);
-        ctx.part(g, 1.4, 0.8, 0.06, M.glass, 0, 1.9, -d / 2 - 0.17);
-        ctx.part(g, 1.2, 0.4, 0.06, M.navy, 0, 3.1, -d / 2 - 0.1);
-        ctx.blockGroup(g);
-        return g;
-      }
-      apartment(-16.0, -22.0, 0, 12, 8, 15.0);
-      apartment(16.0, -22.0, 0, 12, 8, 12.5);
-      /* 出镇路两头各一栋，把街的尽头收住 —— 中间留出通往镇外的路 */
-      apartment(-11.0, -34.0, 0, 12, 9, 14.0);
-      apartment(11.0, -34.0, 0, 12, 9, 11.5);
-
-      /* ============================================================
-         公园（小区中间的空地）
-         ============================================================ */
-      ctx.box(26, 0.08, 16, M.grass, 0, 0.04, -14.0);
-      ctx.box(24, 0.10, 2.2, M.concrete, 0, 0.05, -14.0);
-      ctx.box(2.2, 0.10, 15, M.concrete, 0, 0.05, -14.0);
-      /* 池塘 */
-      var pond = ctx.group(-7.0, 0, -18.0, 0);
-      ctx.part(pond, 6.4, 0.20, 4.4, M.concrete, 0, 0.10, 0);
-      ctx.part(pond, 5.8, 0.16, 3.8, M.water, 0, 0.22, 0);
-      ctx.part(pond, 6.8, 0.34, 0.30, M.concrete, 0, 0.17, 2.3);
-      ctx.part(pond, 6.8, 0.34, 0.30, M.concrete, 0, 0.17, -2.3);
-      ctx.part(pond, 0.30, 0.34, 4.4, M.concrete, 3.2, 0.17, 0);
-      ctx.part(pond, 0.30, 0.34, 4.4, M.concrete, -3.2, 0.17, 0);
-      for (var pf = 0; pf < 16; pf++) {
-        var pang = pf / 16 * Math.PI * 2;
-        ctx.cyl(0.05, 0.05, 0.9, M.metal, -7.0 + Math.cos(pang) * 3.5, 0.45, -18.0 + Math.sin(pang) * 2.5, 8);
-      }
-      ctx.blockGroup(pond);
-
-      /* 树 */
-      function tree(x, z, s) {
-        var g = ctx.group(x, 0, z, 0);
-        ctx.partCyl(g, 0.16 * s, 0.20 * s, 2.2 * s, M.wood, 0, 1.1 * s, 0, 8);
-        ctx.partSph(g, 1.0 * s, M.leafDeep, 0, 2.6 * s, 0);
-        ctx.partSph(g, 0.7 * s, M.leafWarm, 0.5 * s, 2.2 * s, 0.3 * s);
-        ctx.blockGroup(g);
-      }
-      tree(-9.5, -10.5, 1.0); tree(9.5, -10.5, 0.9);
-      tree(-9.5, -17.5, 1.1); tree(9.5, -17.5, 0.95);
-      tree(-4.5, 4.0, 1.0); tree(4.5, 4.0, 0.85);
-      tree(-4.5, -4.0, 0.9); tree(4.5, -4.0, 1.05);
-
-      /* 长椅 + 路灯 + 垃圾桶 */
-      [[-3.5, -16.4], [3.5, -16.4], [-8.0, -11.5]].forEach(function (b) {
-        var g = ctx.group(b[0], 0, b[1], 0);
-        ctx.part(g, 2.4, 0.10, 0.6, M.wood, 0, 0.46, 0);
-        ctx.part(g, 2.4, 0.40, 0.10, M.wood, 0, 0.68, -0.26);
-        ctx.part(g, 0.12, 0.44, 0.55, M.metal, -1.0, 0.22, 0);
-        ctx.part(g, 0.12, 0.44, 0.55, M.metal, 1.0, 0.22, 0);
-        ctx.blockGroup(g);
-      });
-      [[-7.5, 4.0], [7.5, 4.0], [-7.5, -2.0], [7.5, -2.0], [-7.5, -8.0], [7.5, -8.0]].forEach(function (lp) {
-        ctx.cyl(0.09, 0.11, 4.4, M.metal, lp[0], 2.2, lp[1], 10);
-        ctx.partCyl(ctx.group(lp[0], 0, lp[1], 0), 0.26, 0.18, 0.34, M.lamp, 0, 4.5, 0, 12);
-      });
-
-      /* 公交站 */
-      var bus = ctx.group(6.6, 0, 2.0, -Math.PI / 2);
-      ctx.part(bus, 6.0, 0.12, 2.4, M.roof, 0, 2.5, 0);
-      for (var bp = 0; bp < 4; bp++) {
-        ctx.part(bus, 0.09, 2.5, 0.09, M.metal, -2.7 + bp * 1.8, 1.25, 1.1);
-      }
-      ctx.part(bus, 5.4, 0.06, 0.4, M.signGreen, 0, 2.75, 1.2);
-      ctx.part(bus, 3.4, 0.5, 0.12, M.navy, 0, 2.2, -1.15);
-      ctx.part(bus, 2.6, 0.12, 0.04, M.paper, 0, 2.25, -1.22);
-      ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, -0.9);   /* 候车椅 */
-      ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, 0.9);
-      ctx.blockGroup(bus);
-
-      /* 停着的车 —— 轮子要挂在车身上，跟着车一起转 */
-      function car(x, z, ry, bodyM) {
-        var g = ctx.group(x, 0, z, ry);
-        ctx.part(g, 4.2, 0.85, 1.8, bodyM, 0, 0.75, 0);
-        ctx.part(g, 2.2, 0.72, 1.7, M.glass, -0.2, 1.45, 0);
-        ctx.part(g, 0.9, 0.25, 0.06, M.paper, 0.9, 1.75, 0);
-        [[-1.4, 0.86], [-1.4, -0.86], [1.4, 0.86], [1.4, -0.86]].forEach(function (w) {
-          var wheel = ctx.partCyl(g, 0.36, 0.36, 0.22, M.dark, w[0], 0.36, w[1], 12);
-          wheel.rotation.x = Math.PI / 2;          /* 轮子要立起来 */
-        });
-        ctx.blockGroup(g);
-      }
-      car(-9.8, -3.0, 0.05, M.terracotta);
-      car(9.9, -3.0, Math.PI + 0.04, M.slate);
-
-      /* ============================================================
-         出镇的路 —— 镇子边缘
-         ============================================================ */
-      var outSign = ctx.group(0, 0, -30.5, 0);
-      ctx.part(outSign, 0.16, 2.2, 0.16, M.metal, 0, 1.1, 0);
-      ctx.part(outSign, 2.2, 0.6, 0.1, M.signGreen, 0, 2.3, 0);
-      ctx.part(outSign, 1.6, 0.12, 0.03, M.paper, -0.1, 2.34, 0.06);
-      ctx.hotspot(0, -30.5, 0.6, 0.13);
-      ctx.interact('townExit', outSign, new ctx.T.Vector3(0, 2.3, 0.1), function () {
-        VR.engine.loadScene('outskirts');
+      var outSign = ctx.group(0, 0, -50.0, 0);
+      ctx.part(outSign, 0.16, 1.7, 0.16, M.metal, 0, 0.85, 0);
+      ctx.part(outSign, 2.4, 0.7, 0.12, M.signGreen, 0, 1.72, 0);
+      ctx.part(outSign, 1.7, 0.13, 0.03, M.paper, -0.1, 1.77, 0.07);
+      ctx.blockGroup(outSign);
+      ctx.hotspot(0, -50.6, 0.6, 0.13);
+      ctx.interact('townExit', outSign, new T.Vector3(0, 1.72, 0.08), function () {
+        VR.engine.loadScene('outskirts', { spawn: { x: 0, z: 2.0, yaw: 0 } });
       });
       VR.TIPS.townExit = {
         title: '出镇',
@@ -215,135 +173,217 @@
       };
 
       /* ============================================================
-         NPC —— 镇上的日常
+         街上：树、灯、长椅、垃圾桶、车
          ============================================================ */
-      /* 买菜回来的阿姨 */
-      ctx.makeApproach({
-        x: -8.5, z: 4.0, yaw: 0.4,
-        shirt: M.plum, pants: M.cloth2, hair: M.hair2, carry: M.binGreen,
-        speed: 0.9, stopAt: 1.7
+      for (var tz = -46; tz < 20; tz += 6.5) {
+        P.tree(ctx, { x: -6.6, z: tz, s: 0.95 });
+        P.tree(ctx, { x: 6.6, z: tz, s: 0.9 });
+      }
+      for (var lz = -44; lz < 20; lz += 11) {
+        P.lamp(ctx, { x: -7.4, z: lz });
+        P.lamp(ctx, { x: 7.4, z: lz });
+      }
+      [[-7.3, 12], [7.3, 6], [-7.3, -2], [7.3, -14], [-7.3, -26], [7.3, -38]].forEach(function (b) {
+        P.bench(ctx, { x: b[0], z: b[1], ry: b[0] < 0 ? Math.PI / 2 : -Math.PI / 2 });
       });
-      /* 送孩子上学的家长 */
+      P.bin(ctx, { x: -7.3, z: 16, m: M.binBlue });
+      P.bin(ctx, { x: 7.3, z: -8, m: M.binGray });
+      P.bin(ctx, { x: -7.3, z: -34, m: M.binGreen });
+      P.mailbox(ctx, { x: 7.2, z: 20.5 });
+      P.hydrant(ctx, { x: -7.2, z: -16 });
+      P.manhole(ctx, { x: -3.2, z: 4 });
+      P.manhole(ctx, { x: 3.4, z: -22 });
+      P.trafficLight(ctx, { x: 6.2, z: 18.0, ry: -Math.PI / 2 });
+      P.trafficLight(ctx, { x: -6.2, z: 18.0, ry: Math.PI / 2 });
+      P.railing(ctx, { x: -7.4, z: -48.0, ry: 0, len: 6.0 });
+
+      /* 停着的车 */
+      P.car(ctx, { x: -4.2, z: -12.0, ry: Math.PI / 2, body: M.slate });
+      P.car(ctx, { x: 4.2, z: -24.0, ry: Math.PI / 2, body: M.terracotta });
+      P.car(ctx, { x: -4.2, z: -37.0, ry: Math.PI / 2, body: M.cloth2 });
+      P.ebike(ctx, { x: 7.0, z: 12.0, ry: Math.PI });
+      P.ebike(ctx, { x: -7.0, z: -30.0, ry: 0 });
+
+      /* 水果摊 */
+      P.stall(ctx, { x: 6.4, z: -11.0, ry: -Math.PI / 2, w: 2.8 });
+      P.stall(ctx, { x: -6.4, z: 3.0, ry: Math.PI / 2, w: 2.8 });
+
+      /* 公交站台（站前广场） */
+      var bus = ctx.group(6.6, 0, 23.0, -Math.PI / 2);
+      ctx.part(bus, 6.0, 0.12, 2.4, M.roof, 0, 2.5, 0);
+      for (var bp = 0; bp < 4; bp++) ctx.part(bus, 0.09, 2.5, 0.09, M.metal, -2.7 + bp * 1.8, 1.25, 1.1);
+      ctx.part(bus, 5.4, 0.06, 0.4, M.signGreen, 0, 2.75, 1.2);
+      ctx.part(bus, 3.4, 0.5, 0.12, M.navy, 0, 2.2, -1.15);
+      ctx.part(bus, 2.6, 0.12, 0.04, M.paper, 0, 2.25, -1.22);
+      ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, -0.9);
+      ctx.part(bus, 2.2, 0.08, 0.14, M.wood, 0, 0.55, 0.9);
+      ctx.blockGroup(bus);
+      ctx.hotspot(6.6, 21.0, 0.6, 0.13);
+      ctx.interact('busStop', bus, new T.Vector3(0, 2.30, -1.42), function () {
+        VR.engine.showTip('busStop');
+      });
+
+      /* 出租车候客区 */
+      ctx.box(6.4, 0.02, 2.8, M.trim, -4.5, 0.03, 25.0);
+      P.car(ctx, { x: -4.5, z: 25.0, ry: 0, body: M.caution });
+      var taxiSign = ctx.group(-7.2, 0, 25.0, 0);
+      ctx.part(taxiSign, 0.14, 2.4, 0.14, M.metal, 0, 1.2, 0);
+      ctx.part(taxiSign, 1.1, 0.45, 0.10, M.caution, 0, 2.5, 0);
+      ctx.part(taxiSign, 0.7, 0.11, 0.03, M.paper, -0.1, 2.55, 0.06);
+      ctx.blockGroup(taxiSign);
+      ctx.hotspot(-7.2, 24.4, 0.6, 0.13);
+      ctx.interact('taxiStand', taxiSign, new T.Vector3(0, 2.5, 0.06), function () {
+        VR.engine.showTip('taxiStand');
+      });
+
+      /* 公告栏 */
+      var notice = ctx.group(-8.2, 0, 21.0, 0.3);
+      ctx.part(notice, 0.08, 2.0, 0.08, M.metal, -0.95, 1.0, 0);
+      ctx.part(notice, 0.08, 2.0, 0.08, M.metal, 0.95, 1.0, 0);
+      ctx.part(notice, 2.1, 1.35, 0.09, M.wood, 0, 1.7, 0);
+      ctx.part(notice, 1.9, 1.15, 0.03, M.paper, 0, 1.7, 0.055);
+      ctx.part(notice, 1.3, 0.20, 0.02, M.navy, -0.2, 2.08, 0.085);
+      ctx.part(notice, 0.65, 0.45, 0.02, M.led, 0.42, 1.52, 0.085);
+      ctx.blockGroup(notice);
+      ctx.hotspot(-8.2, 20.4, 0.5, 0.13);
+      ctx.interact('communityTip', notice, new T.Vector3(0, 1.7, 0.09), function () {
+        VR.engine.showTip('communityTip');
+      });
+
+      /* 地面指引：从广场一路指到出镇口 */
+      P.exitRoute(ctx, [[0, 21.0], [0, -12.0], [0, -44.0], [0, -48.0]], {
+        mat: M.signGreen, width: 0.30, arrowEvery: 6.0, size: 1.8
+      });
+      P.floorExit(ctx, 0, -47.0, 0, -1, { w: 2.8, d: 2.8, label: '出口', sub: 'EXIT' });
+
+      /* ============================================================
+         NPC —— 街上的人
+         ============================================================ */
       ctx.makePatrol({
-        shirt: M.navyLt, pants: M.cloth2, hair: M.hair, bag: M.caution,
-        speed: 0.85, path: [[-3.0, 4.0], [-3.0, -6.0], [-11.0, -6.0], [-11.0, 4.0]]
+        shirt: M.plum, pants: M.cloth2, hair: M.hair2, bag: M.binGreen, speed: 0.9,
+        path: [[-4.0, 18.0], [-4.0, -30.0], [4.0, -30.0], [4.0, 18.0]]
       });
-      /* 上学的小孩 */
       ctx.makePatrol({
-        shirt: M.terracotta, pants: M.cloth2, hair: M.hair3, bag: M.teal, scale: 0.78,
-        speed: 1.0, path: [[-1.0, 4.0], [-1.0, -4.0], [-9.0, -4.0], [-9.0, 4.0]]
+        shirt: M.terracotta, pants: M.cloth2, hair: M.hair3, bag: M.teal, scale: 0.8, speed: 1.1,
+        path: [[-2.0, 20.0], [-2.0, -8.0], [-4.0, -8.0], [-4.0, 20.0]]
       });
-      /* 遛狗的大爷 */
       ctx.makePatrol({
-        shirt: M.sand, pants: M.cloth2, hair: M.hair2,
-        speed: 0.5, path: [[6.0, 4.0], [6.0, -12.0], [-2.0, -12.0], [-2.0, 4.0]]
+        shirt: M.olive, pants: M.cloth2, hair: M.hair, bag: M.caution, speed: 0.85,
+        path: [[4.0, 16.0], [4.0, -44.0], [-4.0, -44.0], [-4.0, 16.0]]
       });
-      /* 骑三轮车送货的 */
       ctx.makePatrol({
-        shirt: M.olive, pants: M.cloth2, hair: M.hair,
-        speed: 0.7, path: [[-11.0, 2.0], [-11.0, -10.0], [11.0, -10.0], [11.0, 2.0]]
+        shirt: M.sand, pants: M.cloth2, hair: M.hair2, speed: 0.55,
+        path: [[6.0, 8.0], [6.0, -18.0], [-6.0, -18.0], [-6.0, 8.0]]
       });
+      /* 站着聊天的人 */
+      ctx.makeStatic({ x: 6.6, z: 12.0, yaw: -1.4, shirt: M.cloth2, pants: M.cloth2, hair: M.hair });
+      ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 });
+      ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 });
+      /* 水果摊主 */
+      ctx.makeStatic({ x: 6.4, z: -9.6, yaw: -Math.PI / 2, shirt: M.sand, pants: M.cloth2, hair: M.hair2 });
       /* 公交站等车的人 */
-      ctx.makeStatic({ x: 7.4, z: 2.0, yaw: Math.PI, shirt: M.slate, pants: M.cloth2, hair: M.hair3 });
-      ctx.makeStatic({ x: 7.4, z: 3.4, yaw: Math.PI, shirt: M.terracotta, pants: M.cloth2, hair: M.hair2, scale: 0.92 });
-      /* 公园长椅上的两个人 */
-      ctx.makeStatic({ x: -3.5, z: -16.0, yaw: 0.3, shirt: M.olive, pants: M.cloth2, hair: M.hair2 });
-      ctx.makeStatic({ x: -1.6, z: -16.2, yaw: -0.4, shirt: M.caution, pants: M.cloth2, hair: M.hair });
-      /* 店门口抽烟的 */
-      ctx.makeStatic({ x: -8.0, z: -1.0, yaw: 1.2, shirt: M.cloth2, pants: M.cloth2, hair: M.hair3 });
-      /* 街角卖水果的 */
-      ctx.makeStatic({ x: 8.0, z: 6.0, yaw: -1.4, shirt: M.olive, pants: M.cloth2, hair: M.hair2 });
+      ctx.makeStatic({ x: 7.4, z: 22.5, yaw: Math.PI, shirt: M.slate, pants: M.cloth2, hair: M.hair3 });
+      ctx.makeStatic({ x: 7.4, z: 24.0, yaw: Math.PI, shirt: M.terracotta, pants: M.cloth2, hair: M.hair2, scale: 0.92 });
 
-      /* 危险区提示 NPC —— 池塘边 */
-      var pondNpc = ctx.makeApproach({
-        x: -4.2, z: -16.6, yaw: 2.4,
-        shirt: M.terracotta, pants: M.cloth2, hair: M.hair2,
+      /* 会进店的人 —— 走到门口就进去待一会儿再出来 */
+      function shopper(x, z, doorX, doorZ, shirt, hair, speed) {
+        var rec = ctx.makePatrol({
+          shirt: shirt, pants: M.cloth2, hair: hair, speed: speed || 0.8,
+          path: [[x, z], [doorX, doorZ], [x, z]]
+        });
+        shoppers.push({ rec: rec, door: { x: doorX, z: doorZ }, until: 0, inside: false, wait: 6 + Math.random() * 8 });
+      }
+      shopper(4.0, 14.0, 7.6, 13.0, M.cloth, M.hair, 0.9);
+      shopper(-4.0, 4.0, -7.6, 2.0, M.plum, M.hair2, 0.85);
+      shopper(3.0, -18.0, 7.6, -20.0, M.olive, M.hair3, 0.95);
+
+      /* 危险区提示 NPC —— 路口 */
+      var roadNpc = ctx.makeApproach({
+        x: 5.4, z: 17.0, yaw: -1.4,
+        shirt: M.caution, pants: M.cloth2, hair: M.hair2,
         speed: 0.7, stopAt: 1.7
       });
-      ctx.interact('pond', pondNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
-        VR.engine.warn('池塘边', '这个水很深，岸边也滑', 'pond');
-        VR.engine.sendHome(pondNpc);
+      ctx.interact('crossing', roadNpc.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+        VR.engine.warn('马路口', '别从车前面车后头穿出来', 'crossing');
+        VR.engine.sendHome(roadNpc);
       });
-      VR.TIPS.pond = {
-        title: '池塘边的警示',
-        body: '这个池塘看起来不深，但水下可能有青苔、淤泥和看不见的深坑，' +
-              '岸边也未必有护栏。翻越围栏、往水里扔东西、' +
-              '甚至为了捡一个球下水，都可能滑倒呛水。' +
-              '看到有人靠近水边，及时提醒一句；自己不去。'
-      };
-
-      /* 危险区提示 NPC —— 阳台下 */
-      var balNpc = ctx.makeApproach({
-        x: 3.0, z: -21.0, yaw: 0.2,
-        shirt: M.sand, pants: M.cloth2, hair: M.hair,
-        speed: 0.7, stopAt: 1.7
-      });
-      ctx.interact('balcony', balNpc.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
-        VR.engine.warn('高层阳台下', '别往上看太久，也别站在下面', 'balcony');
-        VR.engine.sendHome(balNpc);
-      });
-      VR.TIPS.balcony = {
-        title: '高层阳台的警示',
-        body: '阳台很高，护栏只是防止物品坠落，' +
-              '不是用来让人踩的。把身体探出去、坐在栏杆上、' +
-              '或者往下扔东西，都可能失足坠落，' +
-              '楼下经过的人也会被砸伤。' +
-              '晾衣服用晾衣杆，别把身体探出去。'
+      VR.TIPS.crossing = {
+        title: '马路口的警示',
+        body: '路口的车多、视线被车挡住。过马路先看两边，走斑马线，' +
+              '不要从停着的车前面或后面突然钻出来 —— 司机看不见你。' +
+              '司机开车门时人更看不见你，离停在路边的车远一点。' +
+              '看红绿灯，不要看手机过马路。'
       };
 
       /* 街坊邻居 */
       var neighbour = ctx.makeApproach({
-        x: -7.0, z: 2.0, yaw: 1.0,
+        x: -6.4, z: 8.0, yaw: 1.0,
         shirt: M.navyLt, pants: M.cloth2, hair: M.hair2,
         speed: 0.7, stopAt: 1.7
       });
-      ctx.interact('neighbour', neighbour.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {
+      ctx.interact('neighbour', neighbour.n.group, new T.Vector3(0, 1.35, 0.2), function () {
         VR.engine.showTip('neighbour');
         VR.engine.sendHome(neighbour);
       });
 
-      /* 镇子公告牌 */
-      var boardG = ctx.group(-8.6, 0, 6.2, 0.3);
-      ctx.part(boardG, 0.07, 2.0, 0.07, M.metal, -0.9, 1.0, 0);
-      ctx.part(boardG, 0.07, 2.0, 0.07, M.metal, 0.9, 1.0, 0);
-      ctx.part(boardG, 2.0, 1.3, 0.08, M.wood, 0, 1.7, 0);
-      ctx.part(boardG, 1.8, 1.1, 0.03, M.paper, 0, 1.7, 0.05);
-      ctx.part(boardG, 1.2, 0.20, 0.02, M.navy, -0.2, 2.05, 0.08);
-      ctx.part(boardG, 0.65, 0.45, 0.02, M.led, 0.42, 1.52, 0.08);
-      ctx.hotspot(-8.6, 5.6, 0.5, 0.13);
-      ctx.interact('communityTip', boardG, new ctx.T.Vector3(0, 1.7, 0.10));
-
-      /* ============================================================
-         地面指引 —— 沿主街指到两端
-         ============================================================ */
-      /* 往南：出镇 */
-      P.exitRoute(ctx, [[0, 14.0], [0, -4.0], [0, -22.0], [0, -28.0]], {
-        mat: M.signGreen, width: 0.30, arrowEvery: 4.5, size: 1.8
+      /* 饥饿提醒 */
+      var foodNpc = ctx.makeApproach({
+        x: 4.0, z: -10.0, yaw: 2.0,
+        shirt: M.terracotta, pants: M.cloth2, hair: M.hair,
+        speed: 0.7, stopAt: 1.7
       });
-      P.floorExit(ctx, 0, -29.2, 0, -1, { w: 2.8, d: 2.8, label: '出口', sub: 'EXIT' });
-      /* 往北：回站前街区 */
-      P.floorArrow(ctx, 1.6, 16.4, 0.3, 1.0, { size: 1.5 });
-      P.floorDecal(ctx, function (g, W, H) {
-        g.clearRect(0, 0, W, H);
-        g.fillStyle = 'rgba(30,120,74,0.88)';
-        g.beginPath();
-        g.moveTo(W * 0.10, H * 0.34);
-        g.lineTo(W * 0.90, H * 0.34);
-        g.lineTo(W * 0.90, H * 0.92);
-        g.lineTo(W * 0.10, H * 0.92);
-        g.closePath();
-        g.fill();
-        g.fillStyle = '#ffffff';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.font = 'bold 108px "Microsoft YaHei","PingFang SC",sans-serif';
-        g.fillText('站前街区', W * 0.5, H * 0.50);
-        g.font = 'bold 48px Arial,sans-serif';
-        g.fillText('STATION', W * 0.5, H * 0.75);
-      }, 2.8, 2.8, 1.6, 17.6, Math.PI);
+      ctx.interact('foodTip', foodNpc.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+        VR.engine.warn('饿了', '一天至少要吃两顿饭', 'foodTip');
+        VR.engine.sendHome(foodNpc);
+      });
+      VR.TIPS.foodTip = {
+        title: '吃饭的提醒',
+        body: '人一天至少要吃两顿饭。街上到处都有餐馆、面馆和水果店，' +
+              '别饿过头了才想起来找吃的 —— ' +
+              '饿得发晕的时候，判断力会变差，更容易上当。'
+      };
+
+      VR.TIPS.communityTip = {
+        title: '街区公告栏',
+        body: '街上的店都在这儿：银行、珠宝店、古玩店、面馆、旅店、公寓、公司……' +
+              '缺钱可以问店里的人能不能打工；有东西可以卖给店家；' +
+              '银行还能买房。' +
+              '出门在外，先看清周围有没有穿制服的人。'
+      };
+      VR.TIPS.busStop = {
+        title: '公交站台',
+        body: '等车要站在站台上、有灯有人的地方，不要站在车道边。' +
+              '上车前看清车上的路线牌，坐过站比走错门还麻烦。'
+      };
+      VR.TIPS.taxiStand = {
+        title: '出租车候客区',
+        body: '正规出租车停靠区有明显的划线和站牌。' +
+              '上车前看清车牌和计价器，陌生人主动说"我送你"的时候，' +
+              '先看是不是正规的车。'
+      };
 
       /* 边界 */
-      ctx.setBounds({ minX: -26.0, maxX: 26.0, minZ: -32.0, maxZ: 28.0 });
+      ctx.setBounds({ minX: -18.0, maxX: 18.0, minZ: -52.0, maxZ: 28.0 });
+
+      VR.game.shoppers = shoppers;
+    },
+
+    update: function (dt, now) {
+      /* 会进店的人：走到门口就进去待一会儿 */
+      var list = VR.game.shoppers;
+      if (!list) return;
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        var g = s.rec.n.group;
+        var d = Math.hypot(g.position.x - s.door.x, g.position.z - s.door.z);
+        if (!s.inside && d < 1.4) {
+          s.inside = true; s.until = now + s.wait * 1000;
+          g.visible = false;
+        } else if (s.inside && now > s.until) {
+          s.inside = false;
+          g.visible = true;
+        }
+      }
     }
   };
 
