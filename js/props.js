@@ -89,7 +89,8 @@
     return g;
   };
 
-  /* ---------- 行道树 ---------- */
+  /* ---------- 行道树 ----------
+     只有树干挡人 —— 树冠不该把人拦在外面 */
   P.tree = function (ctx, o) {
     var M = ctx.M;
     var s = o.s || 1;
@@ -100,7 +101,8 @@
     ctx.partSph(g, 1.0 * s, M.leafDeep, 0, 2.6 * s, 0);
     ctx.partSph(g, 0.7 * s, M.leafWarm, 0.5 * s, 2.2 * s, 0.3 * s);
     ctx.partSph(g, 0.55 * s, M.leafDeep, -0.5 * s, 2.9 * s, -0.2 * s);
-    ctx.blockGroup(g);
+    /* 挡人的只有树干 */
+    ctx.invisibleBlocker(0.44, 1.3, 0.44, o.x, 0.65, o.z);
     return g;
   };
 

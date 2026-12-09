@@ -359,6 +359,28 @@
     var hits = raycaster.intersectObjects(occluders, false);
     return hits.length === 0;
   }
+  /* 站在墙里没有？往四周找一个空位挪出来 —— */
+  function inWall(x, z) {
+    var b = playerBox(x, player.pos.y, z);
+    for (var i = 0; i < blockers.length; i++) {
+      if (b.intersectsBox(blockers[i])) return true;
+    }
+    return false;
+  }
+  function unstick() {
+    var p = player.pos;
+    if (!inWall(p.x, p.z)) return false;
+    for (var r = 0.35; r <= 5; r += 0.35) {
+      for (var a = 0; a < 16; a++) {
+        var ang = a / 16 * Math.PI * 2;
+        var x = p.x + Math.cos(ang) * r;
+        var z = p.z + Math.sin(ang) * r;
+        if (!inWall(x, z)) { p.x = x; p.z = z; return true; }
+      }
+    }
+    return false;
+  }
+
   function updatePlayer(dt) {
     if (locked) { player.vy -= 24 * dt; player.pos.y += player.vy * dt;
       if (player.pos.y < 0) { player.pos.y = 0; player.vy = 0; } return; }
@@ -993,6 +1015,8 @@
       player.vy = 0;
       controls.yaw = sp.yaw || 0;
       controls.pitch = 0;
+      /* 出生点要是正好落在墙里/家具里，先把人挪出来 */
+      unstick();
       if (avatar) { avatar.position.set(sp.x, 0, sp.z); scene.add(avatar); }
       /* 切场景以后把装扮重新套一遍 */
       if (VR.inventory && VR.inventory.applyOutfit) VR.inventory.applyOutfit();

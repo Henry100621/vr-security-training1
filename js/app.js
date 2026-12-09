@@ -754,17 +754,84 @@
   /* ================================================================
      进店 / 出店
      ================================================================ */
-  VR.enterInterior = function (id) {
+  VR.enterInterior = function (id, opts) {
+    opts = opts || {};
     VR.game.interiorId = id;
+    VR.game.interiorFloor = opts.floor || VR.game.interiorFloor || 1;
     /* 记住是从哪儿进来的 —— 出店要回到那家店门口 */
     VR.game.interiorFrom = (VR.game.shopDoors && VR.game.shopDoors[id]) || null;
-    if (id === 'home') {
-      var h = VR.game.house;
-      VR.inventory.setStoreCap(h ? h.slots : 5);
-    }
     VR.engine.fadeOut(320, function () {
       VR.engine.loadScene('interior', { instant: true });
       VR.engine.fadeIn(320);
+    });
+  };
+
+  /* ================================================================
+     电梯：选楼层
+     ================================================================ */
+  VR.chooseFloor = async function (buildingId) {
+    var def = VR.SHOPS[buildingId] || { name: '公寓' };
+    /* 这栋楼有哪几层 */
+    var floors = {};
+    Object.keys(VR.ROOMS).forEach(function (rid) {
+      var rm = VR.ROOMS[rid];
+      if (rm.building === buildingId) floors[rm.floor] = true;
+    });
+    var list = Object.keys(floors).sort();
+    if (list.length <= 1) {
+      await VR.dialogue.open({
+        who: '电梯', tone: 'shop', text: '这栋楼就一层。',
+        choices: [{ label: '好。', value: 'ok' }]
+      });
+      return;
+    }
+    var CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八'];
+    var choices = [];
+    list.forEach(function (f) {
+      var rooms = Object.keys(VR.ROOMS).filter(function (rid) {
+        var rm = VR.ROOMS[rid];
+        return rm.building === buildingId && rm.floor === Number(f);
+      });
+      choices.push({ label: CN[Number(f)] + '楼（' + rooms.join('、') + '）', value: f });
+    });
+    choices.push({ label: '不上了。', value: 'no' });
+    var ans = await VR.dialogue.open({
+      who: '电梯', tone: 'shop',
+      text: '到几楼？',
+      choices: choices
+    });
+    if (!ans || ans === 'no') return;
+    VR.enterInterior(buildingId, { floor: Number(ans) });
+  };
+
+  /* ================================================================
+     房门：钥匙对得上才能开
+     ================================================================ */
+  VR.tryEnterRoom = function (roomId) {
+    var rm = VR.ROOMS[roomId];
+    if (!rm) return;
+    var keyId = 'key' + roomId;
+    if (!VR.inventory.has(keyId)) {
+      VR.engine.showBanner('门锁着', rm.name + ' 不是你的房间 —— 你没有这间房的钥匙');
+      VR.engine.showTip('roomNoKey');
+      return;
+    }
+    VR.game.roomId = roomId;
+    VR.game.interiorId = rm.building;
+    VR.engine.fadeOut(300, function () {
+      VR.engine.loadScene('interior', { instant: true });
+      VR.engine.fadeIn(300);
+    });
+  };
+
+  VR.leaveRoom = function () {
+    var rm = VR.game.roomId ? VR.ROOMS[VR.game.roomId] : null;
+    VR.game.roomId = null;
+    VR.game.interiorId = rm ? rm.building : 'flat';
+    VR.game.interiorFloor = rm ? rm.floor : 1;
+    VR.engine.fadeOut(300, function () {
+      VR.engine.loadScene('interior', { instant: true });
+      VR.engine.fadeIn(300);
     });
   };
 
@@ -811,6 +878,8 @@
       choices.push({ label: '我想存钱 / 取钱。', value: 'bank' });
       choices.push({ label: '我想看看房子。', value: 'house' });
       choices.push({ label: '我想卖点东西。', value: 'sell' });
+    } else if (def.kind === 'hall') {
+      choices.push({ label: '我想租一间房。', value: 'rent' });
     } else {
       choices.push({ label: '我想买点东西。', value: 'buy' });
     }
@@ -831,6 +900,7 @@
     if (ans === 'sell') { VR.economy.openShop(id); VR.economy.openSell && VR.economy.openSell(id); return; }
     if (ans === 'bank') { await bankMenu(); return; }
     if (ans === 'house') { await bankHouses(); return; }
+    if (ans === 'rent') { await rentRoom(id); return; }
     if (ans === 'ask') {
       var place = ASK_PLACES[Math.floor(Math.random() * ASK_PLACES.length)];
       await VR.dialogue.open({
@@ -913,6 +983,54 @@
       });
       VR.engine.showBanner('下班了', '时间不够 —— 工钱被扣了 ' + r.cut + ' 块');
     }
+  }
+
+  /* ================================================================
+     租房间 —— 交了钱给你钥匙，一把钥匙对应一间房
+     ================================================================ */
+  async function rentRoom(buildingId) {
+    var g = VR.game;
+    var rooms = Object.keys(VR.ROOMS).filter(function (rid) {
+      var rm = VR.ROOMS[rid];
+      return rm.building === buildingId && rm.rent;
+    });
+    if (!rooms.length) {
+      await VR.dialogue.open({
+        who: '前台', tone: 'shop', text: '暂时没有空房。',
+        choices: [{ label: '好。', value: 'ok' }]
+      });
+      return;
+    }
+    var choices = [];
+    rooms.forEach(function (rid) {
+      choices.push({ label: rid + ' —— ¥' + VR.ROOMS[rid].rent + ' 一晚', value: rid });
+    });
+    choices.push({ label: '不租了。', value: 'no' });
+    var ans = await VR.dialogue.open({
+      who: '前台', tone: 'shop',
+      text: '租一间？晚上睡在这儿能直接跳到第二天早上。',
+      choices: choices
+    });
+    if (!ans || ans === 'no') return;
+    var rm = VR.ROOMS[ans];
+    if (g.money < rm.rent) {
+      await VR.dialogue.open({
+        who: '前台', tone: 'shop',
+        text: '还差 ¥' + (rm.rent - g.money) + ' —— 先去赚点。',
+        choices: [{ label: '知道了。', value: 'ok' }]
+      });
+      return;
+    }
+    g.money -= rm.rent;
+    VR.inventory.give('key' + ans);
+    VR.economy.updateHud();
+    await VR.dialogue.open({
+      who: '前台', tone: 'shop',
+      text: '这是 ' + ans + ' 的钥匙。坐电梯到 ' + rm.floor + ' 楼，' +
+            '走廊上找 ' + ans + ' 那扇门。',
+      choices: [{ label: '好。', value: 'ok' }]
+    });
+    VR.engine.showBanner('拿到钥匙了', ans + ' 的钥匙 —— 坐电梯到 ' + rm.floor + ' 楼');
   }
 
   /* ================================================================
@@ -1040,29 +1158,42 @@
     });
     if (sure !== 'yes') return;
     g.money -= pick.price;
-    g.house = { id: pick.id, name: pick.name, slots: pick.slots };
+    g.house = { id: pick.id, name: pick.name, slots: pick.slots, room: pick.room };
     VR.inventory.setStoreCap(pick.slots);
+    /* 售卖员给你钥匙 —— 一把钥匙对应一间房 */
+    var keyId = 'key' + pick.room;
+    VR.inventory.give(keyId);
     VR.economy.updateHud();
     await VR.dialogue.open({
       who: '柜员', tone: 'shop',
-      text: '恭喜！钥匙给你 —— 街北头那扇门就是你的家了。' +
-            '箱子在屋里，贵重的东西放进去比揣身上安全。',
+      text: '恭喜！这是 ' + pick.room + ' 的钥匙 —— ' +
+            '公寓 ' + pick.room + ' 那间就是你的了。' +
+            '进去以后，屋里有床（晚上才能躺下睡）和柜子（' + pick.slots + ' 个格子）。',
       choices: [{ label: '谢谢！', value: 'ok' }]
     });
-    VR.engine.showBanner('你有房子了！', pick.name + ' · ' + pick.slots + ' 格箱子');
+    VR.engine.showBanner('你有房子了！', pick.room + ' 的钥匙 · ' + pick.slots + ' 格箱子');
   }
 
-  /* 睡觉 */
+  /* 睡觉 —— 只有晚上才能躺下睡 */
   VR.sleepHere = function (where) {
     var cost = 0;
     if (where === 'hotel') cost = 120;
     else if (where === 'flat') cost = 60;
+    /* 大白天睡不着 —— 床是晚上才有用 */
+    if (!VR.economy.isNight()) {
+      VR.engine.showBanner('现在是大白天', '躺下也睡不着 —— 等天黑再来');
+      VR.engine.showTip('bedDay');
+      return;
+    }
     if (cost > VR.game.money) {
       VR.engine.showBanner('钱不够', '住一晚要 ¥' + cost + ' —— 先去赚点');
       return;
     }
     VR.game.money -= cost;
-    VR.economy.sleep(where === 'home' ? '自己家' : VR.SHOPS[where].name);
+    var name = where === 'home' ? '自己家'
+      : where === 'room' ? (VR.game.roomId || '房间')
+      : (VR.SHOPS[where] ? VR.SHOPS[where].name : '房间');
+    VR.economy.sleep(name);
   };
 
   /* 街上主动搭话的陌生人 */
@@ -1097,6 +1228,20 @@
       });
       VR.engine.showBanner('你多问了一句', '他心虚跑了 —— 这就是破绽');
     }
+  };
+
+  /* 提示文案 */
+  VR.TIPS = VR.TIPS || {};
+  VR.TIPS.roomNoKey = {
+    title: '门锁着',
+    body: '一把钥匙对应一间房。没有这间房的钥匙，进不去。' +
+          '买房或者租旅馆的时候，店里的老板会给你钥匙。'
+  };
+  VR.TIPS.bedDay = {
+    title: '白天的床',
+    body: '床是晚上才有用 —— 白天躺下去睡不着，也省不了一整天。' +
+          '睡不着的时候可以去街上找点事做：卖点东西、问路、' +
+          '或者去店里打工。'
   };
 
   /* 新的一天：存款结息 */

@@ -148,11 +148,11 @@
       sign: 0x33475b, items: [], wages: [], hire: false, wall: 0xcfd6dd, accent: 'bank'
     },
     hotel: {
-      name: '旅店',   kind: 'hotel', owner: '前台',
+      name: '旅店',   kind: 'hall', owner: '前台',
       sign: 0x87905f, items: ['water', 'baozi'], wages: [30, 45], hire: true, shift: 6, wall: 0xd9cfc0, accent: 'hotel'
     },
     flat: {
-      name: '公寓',   kind: 'flat', owner: '管理员',
+      name: '公寓',   kind: 'hall', owner: '管理员',
       sign: 0x5b8a7c, items: ['water'], wages: [35, 25], hire: false, wall: 0xd0d4d8, accent: 'flat'
     },
     office: {
@@ -182,15 +182,41 @@
     }
   };
 
+  /* ---------- 房间 ----------
+     一把钥匙对应一间房。公寓的房是买房子时给的，旅店的房按晚租。 */
+  VR.ROOMS = {
+    '101': { name: '101', building: 'flat',  floor: 1, slots: 5,  desc: '最小的一间，勉强够住。' },
+    '102': { name: '102', building: 'flat',  floor: 1, slots: 12, desc: '两居室，箱子也够用。' },
+    '103': { name: '103', building: 'flat',  floor: 2, slots: 8, rent: 60, desc: '朝街的一间，按晚租。' },
+    '104': { name: '104', building: 'flat',  floor: 2, slots: 20, desc: '最好的那间，箱子最多。' },
+    '201': { name: '201', building: 'hotel', floor: 1, slots: 4, rent: 120, desc: '旅店的一间钟点房。' },
+    '202': { name: '202', building: 'hotel', floor: 1, slots: 4, rent: 120, desc: '旅店的一间钟点房。' },
+    '203': { name: '203', building: 'hotel', floor: 2, slots: 4, rent: 140, desc: '旅店楼上，安静一点。' },
+    '204': { name: '204', building: 'hotel', floor: 2, slots: 6, rent: 160, desc: '旅店最好的那间。' }
+  };
+
+  /* 买房子 = 拿到公寓里某间房的使用权 */
+  VR.HOUSE_ROOM = { small: '101', mid: '102', villa: '104' };
+
+  /* 每把钥匙一件物品 */
+  (function () {
+    for (var id in VR.ROOMS) {
+      VR.ITEMS['key' + id] = {
+        name: id + ' 房间钥匙', icon: '🔑', value: 0, room: id,
+        desc: '能开 ' + id + ' 这间房 —— 一把钥匙只对应一间房。'
+      };
+    }
+  })();
+
   /* ---------- 房子 ---------- */
   /* 买下来就永远归你；家里有箱子，多余的东西可以存起来 */
   VR.HOUSES = [
-    { id: 'small', name: '城中村小户型', price: 18000, slots: 5,
-      desc: '一间半，窗户对着别人家的墙。便宜，但东西也少。' },
-    { id: 'mid',   name: '街边两居室',   price: 42000, slots: 12,
-      desc: '楼下是店，楼上是自己家。够住，箱子也够用。' },
-    { id: 'villa', name: '带院子的房子', price: 90000, slots: 20,
-      desc: '独门独院，有门有锁，院子里能停车。东西多也不怕。' }
+    { id: 'small', name: '城中村小户型', price: 18000, slots: 5, room: '101',
+      desc: '公寓 101 —— 一间半，窗户对着别人家的墙。便宜，但东西也少。' },
+    { id: 'mid',   name: '街边两居室',   price: 42000, slots: 12, room: '102',
+      desc: '公寓 102 —— 楼下是店，楼上是自己家。够住，箱子也够用。' },
+    { id: 'villa', name: '带院子的房子', price: 90000, slots: 20, room: '104',
+      desc: '公寓 104 —— 最好的那间，有门有锁，箱子最多。' }
   ];
 
   /* ---------- 一个钟 ---------- */

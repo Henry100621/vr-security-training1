@@ -52,8 +52,8 @@
       ctx.box(18, 0.08, 9, M.concrete, 0, 0.04, 24);           /* 站前广场 */
 
       /* 人行道 */
-      [-6.5, 6.5].forEach(function (sx) {
-        ctx.box(3.0, 0.09, 84, M.concrete, sx, 0.045, -12);
+      [-7.0, 7.0].forEach(function (sx) {
+        ctx.box(4.0, 0.09, 84, M.concrete, sx, 0.045, -12);   /* x[5,9] */
       });
       /* 路面中线 */
       for (var lm = 0; lm < 30; lm++) {
@@ -151,7 +151,7 @@
           (function (info) {
             var def = VR.SHOPS[info.id];
             var ry = side < 0 ? -Math.PI / 2 : Math.PI / 2;
-            var gx = side < 0 ? -12 : 12;
+            var gx = side < 0 ? -13 : 13;
             var front = P.shopfront(ctx, {
               x: gx, z: info.z, ry: ry, w: info.w || 10, d: 8,
               h: info.id === 'office' ? 9.5 : 7.5,
@@ -159,13 +159,15 @@
             });
             /* 记下店门的位置：从哪家店出来，就回到哪家店门口 */
             VR.game.shopDoors = VR.game.shopDoors || {};
+            /* 门面在 gx - side*4（西边是 -8，东边是 +8）。
+               出门要站到街上那一侧：再往街的方向走 0.9m */
             VR.game.shopDoors[info.id] = {
-              x: gx - side * 3.0, z: info.z,
+              x: gx - side * 5.5, z: info.z,               /* 站到门口的街上 */
               yaw: side < 0 ? -Math.PI / 2 : Math.PI / 2     /* 出门朝着街 */
             };
             /* 门可以按 —— 进去 */
             var key = 'door_' + info.id;
-            ctx.hotspot(gx - side * 3.9, info.z, 0.75, 0.13);
+            ctx.hotspot(gx - side * 4.3, info.z, 0.75, 0.13);
             ctx.interact(key, front.door, front.focus, function () {
               VR.enterInterior(info.id);
             });
@@ -183,14 +185,15 @@
          自家 —— 买了房子以后，这里就是你的门
          ============================================================ */
       var homeB = P.shopfront(ctx, {
-        x: -12.5, z: 23.5, ry: -Math.PI / 2, w: 9, d: 8, h: 6.5,
+        x: -13.0, z: 23.5, ry: -Math.PI / 2, w: 9, d: 8, h: 6.5,
         sign: ctx.mat(0x8a7286), wall: M.concrete
       });
-      ctx.hotspot(-8.6, 23.5, 0.75, 0.13);
+      ctx.hotspot(-8.7, 23.5, 0.75, 0.13);
       VR.game.shopDoors = VR.game.shopDoors || {};
-      VR.game.shopDoors.home = { x: -7.2, z: 23.5, yaw: -Math.PI / 2 };
+      VR.game.shopDoors.home = { x: -7.5, z: 23.5, yaw: -Math.PI / 2 };
       ctx.interact('door_home', homeB.door, homeB.focus, function () {
-        if (VR.game.house) VR.enterInterior('home');
+        if (VR.game.house && VR.game.house.room) VR.tryEnterRoom(VR.game.house.room);
+        else if (VR.game.house) VR.enterInterior('home');
         else {
           VR.engine.showBanner('这里是你自己的房子？', '还没买呢 —— 去银行问问房价');
           VR.engine.showTip('houseHint');
@@ -233,19 +236,19 @@
          街上：树、灯、长椅、垃圾桶、车
          ============================================================ */
       for (var tz = -46; tz < 20; tz += 6.5) {
-        P.tree(ctx, { x: -6.6, z: tz, s: 0.95 });
-        P.tree(ctx, { x: 6.6, z: tz, s: 0.9 });
+        P.tree(ctx, { x: -5.6, z: tz, s: 0.95 });
+        P.tree(ctx, { x: 5.6, z: tz, s: 0.9 });
       }
       for (var lz = -44; lz < 20; lz += 11) {
         P.lamp(ctx, { x: -7.4, z: lz });
         P.lamp(ctx, { x: 7.4, z: lz });
       }
-      [[-7.3, 12], [7.3, 6], [-7.3, -2], [7.3, -14], [-7.3, -26], [7.3, -38]].forEach(function (b) {
+      [[-6.3, 8], [6.3, -5], [-6.3, -16], [6.3, -27], [-6.3, -36]].forEach(function (b) {
         P.bench(ctx, { x: b[0], z: b[1], ry: b[0] < 0 ? Math.PI / 2 : -Math.PI / 2 });
       });
-      P.bin(ctx, { x: -7.3, z: 16, m: M.binBlue });
-      P.bin(ctx, { x: 7.3, z: -8, m: M.binGray });
-      P.bin(ctx, { x: -7.3, z: -34, m: M.binGreen });
+      P.bin(ctx, { x: -5.4, z: 16, m: M.binBlue });
+      P.bin(ctx, { x: 5.4, z: -8, m: M.binGray });
+      P.bin(ctx, { x: -5.4, z: -34, m: M.binGreen });
       P.mailbox(ctx, { x: 7.4, z: 26.5 });
       P.hydrant(ctx, { x: -7.2, z: -16 });
       P.manhole(ctx, { x: -3.2, z: 4 });
@@ -262,8 +265,8 @@
       P.ebike(ctx, { x: -7.0, z: -30.0, ry: 0 });
 
       /* 水果摊 */
-      P.stall(ctx, { x: 6.4, z: -11.0, ry: -Math.PI / 2, w: 2.8 });
-      P.stall(ctx, { x: -6.4, z: 3.0, ry: Math.PI / 2, w: 2.8 });
+      P.stall(ctx, { x: 6.4, z: -13.8, ry: -Math.PI / 2, w: 2.8 });
+      P.stall(ctx, { x: -6.4, z: 5.6, ry: Math.PI / 2, w: 2.8 });
 
       /* 公交站台（站前广场） */
       var bus = ctx.group(6.6, 0, 20.0, -Math.PI / 2);
