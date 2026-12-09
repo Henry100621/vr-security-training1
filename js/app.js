@@ -344,20 +344,30 @@
 
   var CALM_GAIN = { calm: 2, yield: 1, shout: -2 };
 
+  /* 每一句之后劫匪的反应 —— 让玩家看得见自己说对了没有 */
+  var STANDOFF_REACT = {
+    calm:  '（他盯着你看了两秒，没从你脸上看出什么）\n',
+    yield: '（他骂了一句，声音没那么凶了）\n',
+    shout: '（他一把捂住你的嘴，低声骂："找死！"）\n'
+  };
+
   async function startStandoff() {
     VR.game.chased = false;
     VR.game.incident = 'standoff';
     VR.engine.showBanner('你被围住了', '周围围上来一群人 —— 警察正在赶来');
     await VR.engine.sleep(1400);
 
+    /* 没有冷静值条 —— 你自己判断该说什么。
+       每一句的开头会接上你上一句的反应 */
     var calm = 0;
+    var react = '';
     for (var i = 0; i < standoffLines.length; i++) {
       var line = standoffLines[i];
       var ans = await VR.dialogue.open({
-        who: line.who, tone: line.tone, text: line.text,
-        choices: line.choices,
-        meter: { label: '冷静值', value: Math.max(0, Math.min(1, calm / 8)) }
+        who: line.who, tone: line.tone, text: react + line.text,
+        choices: line.choices
       });
+      react = STANDOFF_REACT[ans] || '';
       calm += CALM_GAIN[ans] || 0;
     }
 
@@ -405,6 +415,12 @@
     VR.engine.ctx.hotspot(x, z, 0.6);
     return p;
   }
+
+  var CAUGHT_REACT = {
+    calm:  '（他狐疑地看了你一眼，没说话）\n',
+    yield: '（他以为你认怂了，手上松了点劲）\n',
+    shout: '（他捂住你的嘴："小声点！"）\n'
+  };
 
   /* ================================================================
      仓库剧情
@@ -457,7 +473,119 @@
     VR.engine.showBanner('想办法脱身', '按 1 打开仓库栏，用手机报警');
   }
 
-  /* 仓库每帧：警察倒计时 / 追逐 / 结局 */
+  /* ================================================================
+     当人质 —— 警察来了以后，绑匪把你拽住当人质
+     你要同时和绑匪、警方说话，说错了就出不去了
+     没有冷静值条：说得对不对，看他们各自的反应
+     ================================================================ */
+  var hostageLines = [
+    {
+      who: '绑匪', tone: 'warn',
+      text: '（他一把揪住你的胳膊，刀横在你脖子上）别动！谁上前一步我就撕票！',
+      choices: [
+        { label: '警察叔叔，别开枪！', value: 'call' },
+        { label: '（装害怕，小声说）别伤害我……', value: 'beg' },
+        { label: '（一句话不说，等他露破绽）', value: 'silent' }
+      ]
+    },
+    {
+      who: '警察', tone: 'police',
+      text: '（门外传来扩音器的声音）里面的人听着，我们已经包围了。' +
+            '小朋友你别怕，慢慢往门口这边走 —— 我们不会伤害你。',
+      choices: [
+        { label: '他在我脖子上有刀！', value: 'tell' },
+        { label: '我不敢动……', value: 'frozen' },
+        { label: '（大声）我知道了！', value: 'loud' }
+      ]
+    },
+    {
+      who: '绑匪', tone: 'warn',
+      text: '（他把你往门口推了推）让开！让我出去，我就不伤他！',
+      choices: [
+        { label: '警察叔叔，快把他抓起来！', value: 'shout' },
+        { label: '（小声）你先放了我，我就跟他们说是你逼我的', value: 'lie' },
+        { label: '（继续沉默）', value: 'silent' }
+      ]
+    },
+    {
+      who: '警察', tone: 'police',
+      text: '最后一次机会 —— 把刀放下，我们不会开枪。' +
+            '小朋友，你能听见我们说话吗？',
+      choices: [
+        { label: '能！刀在右边！', value: 'detail' },
+        { label: '（点点头，但不敢出声）', value: 'nod' },
+        { label: '（吓哭了）', value: 'cry' }
+      ]
+    }
+  ];
+
+  /* 每句之后，屋里屋外的人会怎么反应 */
+  var HOSTAGE_REACT = {
+    call:   '（外面的警察听见了你的声音，扩音器关掉了）\n',
+    beg:    '（他看你服软了，手上的劲儿松了一点点）\n',
+    silent: '（他盯着你不说话，手里的刀又靠近了一点）\n',
+    tell:   '（他一下僵住了 —— 你说中了）\n',
+    frozen: '（他见你不敢动，更得意了）\n',
+    loud:   '（他被你的喊声吓了一跳，刀尖在你脖子上划出一道红印）\n',
+    shout:  '（他被你的喊声逼得往后缩了半步）\n',
+    lie:    '（他信了你 —— 但只信了一秒）\n',
+    detail: '（外面的警察同时动了一下）\n',
+    nod:    '（他看出来你不敢作声）\n',
+    cry:    '（他慌了 —— 慌的人最容易做错事）\n'
+  };
+  var HOSTAGE_SCORE = {
+    call: 1, beg: -1, silent: 0, tell: 2, frozen: -1, loud: -1,
+    shout: 1, lie: -2, detail: 2, nod: 0, cry: -1
+  };
+
+  async function hostageScene() {
+    var g = VR.game;
+    var score = 0, react = '';
+    for (var i = 0; i < hostageLines.length; i++) {
+      var L = hostageLines[i];
+      var ans = await VR.dialogue.open({
+        who: L.who, tone: L.tone, text: react + L.text, choices: L.choices
+      });
+      react = HOSTAGE_REACT[ans] || '';
+      score += HOSTAGE_SCORE[ans] || 0;
+    }
+
+    /* 结算 —— 说话的方式决定谁赢 */
+    if (score >= 2) {
+      /* 警察抓到了空子 */
+      g.bound = false;
+      g.boundBy = null;
+      if (g.bindRope) g.bindRope.visible = false;
+      if (g.tricksterNpc) {
+        g.tricksterNpc.kind = 'flee';
+        g.tricksterNpc.target = VR.engine.player.pos;
+        g.tricksterNpc.wait = 0.2;
+      }
+      VR.engine.showBanner('警察冲了进来', '他放开了你 —— 快到警察身边去！');
+      VR.engine.endGameTimer = null;
+    } else if (score <= -2) {
+      /* 他把你拖走了 */
+      g.bound = false;
+      VR.engine.showBanner('他慌了，拽着你就跑', '……');
+      VR.engine.endGame('你被拖走了',
+        '绑匪趁乱把你带出了仓库。' +
+        '记住：被控制住的时候别激怒他、也别一直沉默 —— ' +
+        '要尽量让警察知道你在这儿、你看见了什么。');
+    } else {
+      /* 僵住了 —— 他放开你跑了 */
+      g.bound = false;
+      g.boundBy = null;
+      if (g.bindRope) g.bindRope.visible = false;
+      if (g.tricksterNpc) {
+        g.tricksterNpc.kind = 'flee';
+        g.tricksterNpc.target = VR.engine.player.pos;
+        g.tricksterNpc.wait = 0.2;
+      }
+      VR.engine.showBanner('他放开你跑了', '别愣着 —— 到警察那边去！');
+    }
+  }
+
+  /* 仓库每帧：警察倒计时 / 人质 / 追逐 / 结局 */
   function updateWarehouse(dt) {
     var g = VR.game;
     if (g.warehouseDone) return;
@@ -471,14 +599,26 @@
       if (g.policeEta <= 0 && !g.police) {
         /* 警察从侧门进来 */
         spawnPolice(7.0, -6.0);
-        g.bound = false;               /* 警察来了，绳子被割开 */
         if (g.bindRope) g.bindRope.visible = false;
-        VR.engine.showBanner('警察到了！', '跑到警察身边去');
+        VR.engine.showBanner('警察到了！', '他们冲进仓库 —— 绑匪把你当人质了');
+        /* 绑匪一把抓住你 —— 人质那一段开始 */
+        g.hostageDone = true;
+        g.bound = true;
+        g.boundBy = 'trickster';
+        if (g.bindRope) g.bindRope.visible = true;
+        if (trick) {
+          trick.kind = 'static';
+          trick.n.group.position.set(p.x + 0.85, 0, p.z + 0.35);
+          trick.n.group.rotation.y = Math.PI * 0.85;
+        }
+        hostageScene();
       }
     }
 
-    /* 警察到了之后，劫匪会扑向玩家 —— 玩家要摆脱他、跑到警察身边 */
-    if (g.police && trick && trick.kind !== 'chase' && trick.kind !== 'flee') {
+    /* 绑匪放了你以后，他还会扑过来 —— 你要摆脱他、跑到警察身边
+       （你被当人质抓着的时候不会来追） */
+    if (g.police && !g.bound && trick &&
+        trick.kind !== 'chase' && trick.kind !== 'flee') {
       trick.kind = 'chase';
       trick.target = VR.engine.player.pos;
       trick.speed = 3.2;
@@ -486,7 +626,7 @@
     }
 
     /* 玩家跑到警察身边 → 结束 */
-    if (g.police) {
+    if (g.police && !g.bound) {
       var pd = Math.hypot(p.x - g.police.x, p.z - g.police.z);
       if (pd < 2.4) {
         g.warehouseDone = true;
@@ -500,8 +640,9 @@
       }
     }
 
-    /* 被劫匪抓住 → 选择对话，决定警察来不来得及 */
-    if (trick && trick.kind === 'chase' && !g.caught) {
+    /* 被劫匪抓住 → 选择对话，决定警察来不来得及
+       （人质那一段演完之前不会发生） */
+    if (trick && trick.kind === 'chase' && !g.caught && !g.bound) {
       var td = Math.hypot(p.x - trick.n.group.position.x, p.z - trick.n.group.position.z);
       if (td < 1.5) {
         g.caught = true;
@@ -536,12 +677,14 @@
     var g = VR.game;
     VR.engine.showBanner('你被抓住了', '他在问手机的事 —— 你的回答决定结局');
     var calm = g.calm;
+    var react2 = '';
     for (var i = 0; i < caughtLines.length; i++) {
       var ans = await VR.dialogue.open({
-        who: caughtLines[i].who, tone: caughtLines[i].tone, text: caughtLines[i].text,
-        choices: caughtLines[i].choices,
-        meter: { label: '冷静值', value: Math.max(0, Math.min(1, calm / 6)) }
+        who: caughtLines[i].who, tone: caughtLines[i].tone,
+        text: react2 + caughtLines[i].text,
+        choices: caughtLines[i].choices
       });
+      react2 = CAUGHT_REACT[ans] || '';
       calm += CALM_GAIN[ans] || 0;
     }
     /* 结局：警察够不够近 + 冷静值够不够高 */
@@ -649,8 +792,17 @@
   async function talkToOwner(id) {
     var def = VR.SHOPS[id];
     if (!def) return;
+    var g = VR.game;
+
+    /* 已经在这个店上班了 → 先处理打卡 */
+    if (g.job && g.job.shopId === id) {
+      await clockOutTalk(def);
+      return;
+    }
+
     var choices = [];
     if (def.kind === 'bank') {
+      choices.push({ label: '我想存钱 / 取钱。', value: 'bank' });
       choices.push({ label: '我想看看房子。', value: 'house' });
       choices.push({ label: '我想卖点东西。', value: 'sell' });
     } else {
@@ -671,6 +823,7 @@
 
     if (ans === 'buy') { VR.economy.openShop(id); return; }
     if (ans === 'sell') { VR.economy.openShop(id); VR.economy.openSell && VR.economy.openSell(id); return; }
+    if (ans === 'bank') { await bankMenu(); return; }
     if (ans === 'house') { await bankHouses(); return; }
     if (ans === 'ask') {
       var place = ASK_PLACES[Math.floor(Math.random() * ASK_PLACES.length)];
@@ -706,16 +859,94 @@
       return;
     }
     var wage = def.wages[0];
+    var hours = def.shift || 8;
     var ans = await VR.dialogue.open({
       who: def.owner, tone: 'shop',
-      text: '能干活。一个班给 ' + wage + ' 块，缺人就叫你。',
+      text: '能干活。一个班 ' + hours + ' 小时，工钱 ' + wage + ' 块。\n' +
+            '上班的时候，把东西卖给街上的客人 —— 卖一份你能抽一成。\n' +
+            '待够了时间再来打卡下班。时间不够，工钱是要倒扣的。',
       choices: [
-        { label: '行，我干。', value: 'yes' },
+        { label: '行，我上班。', value: 'yes' },
         { label: '再想想。', value: 'no' }
       ]
     });
     if (ans !== 'yes') return;
-    g_work(id, wage);
+    VR.economy.clockIn(id);
+    VR.engine.showBanner('打卡上班', '去街上把东西卖给客人 —— ' + hours +
+      ' 小时以后回来打卡下班');
+  }
+
+  /* 已经上班了 → 打卡下班 */
+  async function clockOutTalk(def) {
+    var j = VR.game.job;
+    var worked = (VR.game.clock - j.start) / VR.CYCLE.hourSec;
+    var ans = await VR.dialogue.open({
+      who: def.owner, tone: 'shop',
+      text: '今天上了 ' + worked.toFixed(1) + ' 小时（这个班要 ' + j.hours + ' 小时）。' +
+            '下班了？',
+      choices: [
+        { label: '下班了。', value: 'out' },
+        { label: '再干一会儿。', value: 'more' }
+      ]
+    });
+    if (ans !== 'out') return;
+    var r = VR.economy.clockOut();
+    if (!r) return;
+    if (r.full) {
+      await VR.dialogue.open({
+        who: def.owner, tone: 'shop',
+        text: '时间够了。工钱 ' + r.wage + ' 块，还有卖货提成 ' + r.sales + ' 块，都在你兜里。',
+        choices: [{ label: '谢谢老板。', value: 'ok' }]
+      });
+      VR.engine.showBanner('下班了', '工钱 ' + r.wage + ' 块 + 提成 ' + r.sales + ' 块');
+    } else {
+      await VR.dialogue.open({
+        who: def.owner, tone: 'shop',
+        text: '时间没够啊…… 工钱先扣 ' + r.cut + ' 块。下回早来点。',
+        choices: [{ label: '知道了。', value: 'ok' }]
+      });
+      VR.engine.showBanner('下班了', '时间不够 —— 工钱被扣了 ' + r.cut + ' 块');
+    }
+  }
+
+  /* ================================================================
+     银行：存钱有利息
+     ================================================================ */
+  async function bankMenu() {
+    var g = VR.game;
+    var pct = Math.round(VR.CYCLE.bankRate * 100);
+    var ans = await VR.dialogue.open({
+      who: '柜员', tone: 'shop',
+      text: '存钱有利息，每天 ' + pct + '%。\n' +
+            '你身上 ' + g.money + ' 块，账上 ' + (g.bank || 0) + ' 块。',
+      choices: [
+        { label: '存 1000 块', value: 'd1000' },
+        { label: '存 5000 块', value: 'd5000' },
+        { label: '把身上的钱都存起来', value: 'dall' },
+        { label: '取 1000 块', value: 'w1000' },
+        { label: '把账上的钱全取出来', value: 'wall' },
+        { label: '我再想想', value: 'bye' }
+      ]
+    });
+    var res = null;
+    if (ans === 'd1000') res = VR.economy.bankDeposit(1000);
+    else if (ans === 'd5000') res = VR.economy.bankDeposit(5000);
+    else if (ans === 'dall') res = VR.economy.bankDeposit(g.money);
+    else if (ans === 'w1000') res = VR.economy.bankWithdraw(1000);
+    else if (ans === 'wall') res = VR.economy.bankWithdraw(g.bank || 0);
+    if (!res) return;
+    if (!res.ok) {
+      await VR.dialogue.open({
+        who: '柜员', tone: 'shop', text: res.why + '。',
+        choices: [{ label: '好。', value: 'ok' }]
+      });
+      return;
+    }
+    await VR.dialogue.open({
+      who: '柜员', tone: 'shop',
+      text: '好了，账上现在 ' + res.balance + ' 块。明天再来，利息就到你账上了。',
+      choices: [{ label: '好。', value: 'ok' }]
+    });
   }
 
   /* 谈工钱 */
@@ -828,9 +1059,62 @@
     VR.economy.sleep(where === 'home' ? '自己家' : VR.SHOPS[where].name);
   };
 
-  /* 新的一天 */
+  /* 街上主动搭话的陌生人 */
+  VR.scamTalk = async function () {
+    var ans = await VR.dialogue.open({
+      who: '陌生男人', tone: 'neutral',
+      text: '哎小朋友！你这手机什么型号？我这儿有便宜的，' +
+            '比店里便宜一半，要不要看看？',
+      choices: [
+        { label: '不看，我走了。', value: 'no' },
+        { label: '（好奇）便宜的？拿来看看。', value: 'yes' },
+        { label: '（反问）你不是这条街上的人吧？', value: 'ask' }
+      ]
+    });
+    if (ans === 'yes') {
+      /* 假货 —— 钱没了 */
+      var loss = Math.min(VR.game.money, 200);
+      VR.game.money -= loss;
+      VR.economy.updateHud();
+      await VR.dialogue.open({
+        who: '陌生男人', tone: 'neutral',
+        text: '喏，好东西吧？……哎不对，这街上没人卖这个啊。' +
+              '（他拿着钱一溜烟跑了）',
+        choices: [{ label: '……', value: 'ok' }]
+      });
+      VR.engine.showBanner('被骗了', '少了 ' + loss + ' 块 —— 不认识的人给的便宜货不能要');
+    } else if (ans === 'ask') {
+      await VR.dialogue.open({
+        who: '陌生男人', tone: 'neutral',
+        text: '我……我路过的！（他转身就走，越走越快）',
+        choices: [{ label: '（没追）', value: 'ok' }]
+      });
+      VR.engine.showBanner('你多问了一句', '他心虚跑了 —— 这就是破绽');
+    }
+  };
+
+  /* 新的一天：存款结息 */
   VR.onNewDay = function () {
     VR.game.thievesWarned = false;
+    VR.economy.bankInterest();
+  };
+
+  /* 有人挨了打 —— 绑匪挨打就会松手 */
+  VR.onNpcHurt = function (npc, result) {
+    var g = VR.game;
+    if (!npc) return;
+    if (g.tricksterNpc === npc || (g.tricksterNpc && npc.n === g.tricksterNpc.n)) {
+      if (g.bound) {
+        g.bound = false;
+        g.boundBy = null;
+        if (g.bindRope) g.bindRope.visible = false;
+        VR.engine.showBanner('他松手了', '趁现在 —— 快跑！');
+      }
+      if (result === 'down') {
+        npc.kind = 'static';
+        VR.engine.showBanner('绑匪被打倒了', '他不动了 —— 快到警察身边去');
+      }
+    }
   };
 
   /* game over：钱归零 */

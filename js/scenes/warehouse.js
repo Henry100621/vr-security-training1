@@ -135,6 +135,12 @@
       ctx.part(bindRope, 0.08, 1.4, 0.08, M.metal, 0, 0.7, 0.42);
       ctx.scene.add(bindRope);
       VR.game.bindRope = bindRope;
+      /* 有工具的话，绳子是能割断的 —— 这也是一条出路 */
+      ctx.registerBreakable('cutRope', bindRope, new ctx.T.Vector3(0, 0.9, 0.3), 2, function () {
+        VR.game.bound = false;
+        VR.game.boundBy = null;
+        VR.engine.showBanner('绳子断了', '你自由了 —— 快跑！');
+      });
 
       /* ============================================================
          出口：侧面的小门 —— 警察从这儿进来

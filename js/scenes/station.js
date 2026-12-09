@@ -258,7 +258,7 @@
     wallPanel(-12.78, 2.05, 5.6, Math.PI / 2, 1.20, 1.60, ctx.M.caution, ctx.M.terracotta);
     wallPanel(12.78, 2.05, 2.4, -Math.PI / 2, 1.20, 1.60, ctx.M.terracotta, ctx.M.paper);
     wallPanel(12.78, 2.05, 6.6, -Math.PI / 2, 1.20, 1.60, ctx.M.teal, ctx.M.paper);
-    wallPanel(7.4, 2.20, -12.78, 0, 1.30, 1.70, ctx.M.sage, ctx.M.navy);
+    wallPanel(7.4, 2.20, -12.78, 0, 1.30, 1.70, ctx.M.caution, ctx.M.navy);
     wallPanel(-11.0, 2.20, -12.78, 0, 1.30, 1.70, ctx.M.plum, ctx.M.paper);
     wallPanel(0, 2.20, 10.78, Math.PI, 1.60, 1.90, ctx.M.navy, ctx.M.caution);
     wallPanel(-7.0, 2.20, 10.78, Math.PI, 1.60, 1.90, ctx.M.wood, ctx.M.paper);
@@ -569,7 +569,9 @@
     var trickster = ctx.makeApproach({
       x: -3.4, z: -6.0, yaw: 0.6,
       shirt: ctx.M.plum, pants: ctx.M.cloth2, hair: ctx.M.hair2,
-      speed: 1.7, stopAt: 1.7, maxFollow: 45
+      speed: 1.7, stopAt: 1.7, maxFollow: 45,
+      /* 走到你跟前就自己开口 —— 不用你按 E */
+      autoTalk: true, onTalk: function () { VR.startTrickster(trickster); }
     });
     VR.game.tricksterNpc = trickster;
     ctx.interact('trickster', trickster.n.group, new ctx.T.Vector3(0, 1.35, 0.2), function () {

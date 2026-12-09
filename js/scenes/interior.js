@@ -139,6 +139,30 @@
           VR.economy.openShop(id);
         });
 
+        /* 珠宝店的展示柜 —— 砸开了里面值钱的东西就归你 */
+        if (id === 'jewel') {
+          var showcase = ctx.group(4.4, 0, -4.4, 0);
+          ctx.part(showcase, 1.7, 1.05, 0.95, M.wood, 0, 0.52, 0);
+          ctx.part(showcase, 1.6, 0.75, 0.85, ctx.mat(0xdff0f6, { transparent: true, opacity: 0.28 }), 0, 1.42, 0);
+          ctx.part(showcase, 1.8, 0.10, 1.05, M.metal, 0, 1.84, 0);
+          ctx.part(showcase, 0.08, 0.80, 0.90, M.metal, -0.82, 1.40, 0);
+          ctx.part(showcase, 0.08, 0.80, 0.90, M.metal, 0.82, 1.40, 0);
+          /* 柜子里那枚翡翠 */
+          ctx.part(showcase, 0.22, 0.22, 0.22, ctx.mat(0x2f8f6a), 0, 1.18, 0);
+          ctx.blockGroup(showcase);
+          ctx.hotspot(4.4, -3.9, 0.6, 0.13);
+          ctx.registerBreakable('displayCase', showcase, new T.Vector3(0, 1.42, 0), 3, function () {
+            if (VR.inventory.freeSlot() >= 0) {
+              VR.inventory.give('gem');
+              VR.engine.showBanner('展示柜被砸开了', '里面那枚翡翠吊坠归你了');
+            } else {
+              VR.game.money += 12000;
+              VR.engine.showBanner('展示柜被砸开了', '装不下 —— 你把翡翠折了价，值 12000');
+            }
+            VR.economy.updateHud();
+          });
+        }
+
         /* 老板 */
         var owner = ctx.makeStatic({
           x: 0, z: -4.4, yaw: 0,

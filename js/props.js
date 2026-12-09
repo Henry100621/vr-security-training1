@@ -491,13 +491,33 @@
     ctx.part(door, 0.10, 0.10, 0.10, M.metal, 0.55, 1.25, -0.10);   /* 门把手 */
     ctx.part(door, 1.5, 0.5, 0.06, M.glass, 0, 2.05, -0.09);
     ctx.part(g, 0.9, 2.7, 0.14, M.wood, -w / 2 + 1.4, 1.35, fz - 0.02);  /* 侧门 */
-    ctx.part(g, w - 3.4, 2.0, 0.12, M.glass, 1.6, 1.35, fz - 0.04);
-    ctx.part(g, w - 3.2, 0.14, 0.26, M.trim, 1.6, 0.38, fz - 0.08);
+    /* 橱窗 —— 宽店面切成好几扇，不然一整面白板 */
+    var panes = Math.max(1, Math.round((w - 4.0) / 3.4));
+    var paneW = (w - 4.6) / panes;
+    for (var pn = 0; pn < panes; pn++) {
+      var px = -w / 2 + 3.0 + paneW * (pn + 0.5);
+      ctx.part(g, paneW - 0.25, 2.0, 0.12, M.window2, px, 1.35, fz - 0.04);
+      ctx.part(g, paneW - 0.25, 0.14, 0.26, M.trim, px, 0.38, fz - 0.08);
+      ctx.part(g, 0.12, 2.05, 0.20, M.trim, px - paneW / 2 + 0.06, 1.35, fz - 0.06);
+    }
 
-    /* 招牌 */
+    /* 招牌 —— 店名要看得见 */
     var signM = o.sign || M.teal;
-    ctx.part(g, Math.min(w - 0.8, 6.0), 0.95, 0.16, signM, 0, 3.55, fz - 0.12);
-    ctx.part(g, Math.min(w - 2.0, 4.0), 0.22, 0.05, M.paper, 0, 3.62, fz - 0.22);
+    var signW = Math.min(w - 0.8, 6.0);
+    ctx.part(g, signW, 0.95, 0.16, signM, 0, 3.55, fz - 0.12);
+    if (o.label) {
+      ctx.decal(function (c2, W, H) {
+        c2.clearRect(0, 0, W, H);
+        c2.fillStyle = '#ffffff';
+        c2.textAlign = 'center';
+        c2.textBaseline = 'middle';
+        var fs = Math.min(H * 0.78, (W * 0.86) / Math.max(1, o.label.length));
+        c2.font = 'bold ' + Math.round(fs) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+        c2.fillText(o.label, W / 2, H / 2);
+      }, signW - 0.35, 0.72, 0, 3.55, fz - 0.22, Math.PI, false, g);
+    } else {
+      ctx.part(g, Math.min(w - 2.0, 4.0), 0.22, 0.05, M.paper, 0, 3.62, fz - 0.22);
+    }
     /* 台阶 */
     ctx.part(g, w - 1.0, 0.12, 0.8, M.concrete, 0, 0.06, fz - 0.4);
 

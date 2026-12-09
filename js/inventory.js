@@ -20,7 +20,8 @@
   function item(id) {
     var d = VR.ITEMS[id];
     if (!d) return null;
-    return { id: id, name: d.name, icon: d.icon, value: d.value, desc: d.desc, food: d.food };
+    return { id: id, name: d.name, icon: d.icon, value: d.value, desc: d.desc,
+             food: d.food, tool: d.tool };
   }
 
   /* ---------- 初始化 ---------- */
@@ -101,7 +102,7 @@
         html += '<button type="button" data-act="put">放回这一格</button>';
       } else if (!hand) {
         html += '<button type="button" data-act="take">取出</button>';
-        if (it.id === 'phone') html += '<button type="button" data-act="use">使用</button>';
+        if (it.id === 'phone' || it.tool) html += '<button type="button" data-act="use">使用</button>';
         else if (it.food) html += '<button type="button" data-act="eat">吃掉</button>';
         if (storeCap > 0) html += '<button type="button" data-act="store">放进箱子</button>';
       } else {
@@ -150,6 +151,8 @@
   function useItem(it) {
     if (!it) return;
     if (it.id === 'phone') { openPhone(); return; }
+    /* 工具：挥一下 */
+    if (it.tool && VR.economy) { VR.economy.swingTool(it); return; }
   }
   function eatItem(it) {
     if (!it) return;
@@ -231,11 +234,11 @@
   }
 
   /* 卖掉身上的东西（按价值六折收） */
-  function sell(slotIndex) {
+  function sell(slotIndex, rate) {
     if (slotIndex < 0 || slotIndex >= SLOTS) return { ok: false };
     var it = slots[slotIndex];
     if (!it) return { ok: false };
-    var price = Math.floor(it.value * 0.6);
+    var price = Math.floor(it.value * (rate === undefined ? 0.6 : rate));
     VR.game.money += price;
     slots[slotIndex] = null;
     renderBar();

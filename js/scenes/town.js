@@ -14,8 +14,8 @@
   /* 沿街店铺：西边和东边各一排 */
   var WEST = [
     { id: 'jewel',   z: 13,  sign: 0xd8b34a },
-    { id: 'bank',    z: 2,   sign: 0x33475b },
-    { id: 'noodle',  z: -9,  sign: 0xb2745f },
+    { id: 'noodle',  z: 2,   sign: 0xb2745f },
+    { id: 'tool',    z: -9,  sign: 0x8a6a4a },
     { id: 'flat',    z: -20, sign: 0x5b8a7c },
     { id: 'hotel',   z: -31, sign: 0x87905f },
     { id: 'office',  z: -42, sign: 0x6a7b92 }
@@ -94,10 +94,53 @@
       ctx.part(stDoor, 0.10, 1.2, 0.12, M.metal, -1.1, 1.30, -0.08);
       ctx.part(stDoor, 0.10, 1.2, 0.12, M.metal, 1.1, 1.30, -0.08);
       ctx.scene.add(stDoor);
-      ctx.hotspot(0, 26.6, 0.9);
+      ctx.hotspot(0, 26.6, 0.9, 0.13);
       ctx.interact('toStation', stDoor, new T.Vector3(0, 1.50, -0.10), function () {
         VR.goStation();
       });
+      /* 门头牌 + 地面指引 —— 一眼就能看出回火车站的路 */
+      ctx.box(5.2, 1.1, 0.16, ctx.M.signGreen, 0, 4.05, 27.66);
+      ctx.decal(function (g2, W, H) {
+        g2.clearRect(0, 0, W, H);
+        g2.fillStyle = '#ffffff';
+        g2.textAlign = 'center';
+        g2.textBaseline = 'middle';
+        g2.font = 'bold 140px "Microsoft YaHei","PingFang SC",sans-serif';
+        g2.fillText('进站口', W * 0.34, H * 0.38);
+        g2.font = 'bold 66px Arial,sans-serif';
+        g2.fillText('TO STATION', W * 0.34, H * 0.70);
+        /* 往上的箭头（指北 = 回到火车站） */
+        g2.beginPath();
+        g2.fillStyle = '#ffffff';
+        g2.moveTo(W * 0.80, H * 0.86);
+        g2.lineTo(W * 0.93, H * 0.56);
+        g2.lineTo(W * 0.845, H * 0.56);
+        g2.lineTo(W * 0.845, H * 0.14);
+        g2.lineTo(W * 0.755, H * 0.14);
+        g2.lineTo(W * 0.755, H * 0.56);
+        g2.lineTo(W * 0.67, H * 0.56);
+        g2.closePath();
+        g2.fill();
+      }, 4.9, 0.95, 0, 4.05, 27.56, Math.PI, false);
+      P.floorArrow(ctx, 0, 21.6, 0, 1.0, { size: 2.2 });
+      P.floorDecal(ctx, function (g2, W, H) {
+        g2.clearRect(0, 0, W, H);
+        g2.fillStyle = 'rgba(30,120,74,0.88)';
+        g2.beginPath();
+        g2.moveTo(W * 0.08, H * 0.30);
+        g2.lineTo(W * 0.92, H * 0.30);
+        g2.lineTo(W * 0.92, H * 0.92);
+        g2.lineTo(W * 0.08, H * 0.92);
+        g2.closePath();
+        g2.fill();
+        g2.fillStyle = '#ffffff';
+        g2.textAlign = 'center';
+        g2.textBaseline = 'middle';
+        g2.font = 'bold 104px "Microsoft YaHei","PingFang SC",sans-serif';
+        g2.fillText('进站口', W * 0.5, H * 0.48);
+        g2.font = 'bold 46px Arial,sans-serif';
+        g2.fillText('TO STATION', W * 0.5, H * 0.73);
+      }, 2.8, 2.8, 0, 24.0, Math.PI);
 
       /* ============================================================
          沿街店铺
@@ -110,7 +153,7 @@
             var gx = side < 0 ? -12 : 12;
             var front = P.shopfront(ctx, {
               x: gx, z: info.z, ry: ry, w: 10, d: 8, h: info.id === 'office' ? 9.5 : 7.5,
-              sign: ctx.mat(info.sign), wall: M.brick
+              sign: ctx.mat(info.sign), wall: M.brick, label: def.name
             });
             /* 门可以按 —— 进去 */
             var key = 'door_' + info.id;
@@ -155,22 +198,24 @@
       };
 
       /* ============================================================
-         出镇的路（南头）
+         街的尽头是银行 —— 这里就是这条街的终点，没有别的街区了
          ============================================================ */
-      var outSign = ctx.group(0, 0, -50.0, 0);
-      ctx.part(outSign, 0.16, 1.7, 0.16, M.metal, 0, 0.85, 0);
-      ctx.part(outSign, 2.4, 0.7, 0.12, M.signGreen, 0, 1.72, 0);
-      ctx.part(outSign, 1.7, 0.13, 0.03, M.paper, -0.1, 1.77, 0.07);
-      ctx.blockGroup(outSign);
-      ctx.hotspot(0, -50.6, 0.6, 0.13);
-      ctx.interact('townExit', outSign, new T.Vector3(0, 1.72, 0.08), function () {
-        VR.engine.loadScene('outskirts', { spawn: { x: 0, z: 2.0, yaw: 0 } });
+      var bankB = P.shopfront(ctx, {
+        x: 0, z: -54, ry: Math.PI, w: 18, d: 8, h: 8.5,
+        sign: ctx.mat(0x33475b), wall: M.concrete, label: '银行'
       });
-      VR.TIPS.townExit = {
-        title: '出镇',
-        body: '出镇的路只有一条，天黑前最好回家。' +
-              '走之前跟家里说一声要去哪、跟谁一起 —— 这不是小事。'
+      ctx.hotspot(0, -49.9, 0.85, 0.13);
+      ctx.interact('door_bank', bankB.door, bankB.focus, function () {
+        VR.enterInterior('bank');
+      });
+      VR.TIPS.door_bank = {
+        title: '银行',
+        body: '这条街到这儿就到底了。银行能存钱（每天有利息）、取钱，也能买房。'
       };
+      /* 街尽头的挡车桩 —— 让人知道这儿是终点 */
+      [-2.6, 2.6].forEach(function (bx) {
+        ctx.partCyl(ctx.group(bx, 0, -50.6, 0), 0.16, 0.20, 0.9, M.metal, 0, 0.45, 0, 12);
+      });
 
       /* ============================================================
          街上：树、灯、长椅、垃圾桶、车
@@ -250,35 +295,68 @@
         VR.engine.showTip('communityTip');
       });
 
-      /* 地面指引：从广场一路指到出镇口 */
-      P.exitRoute(ctx, [[0, 21.0], [0, -12.0], [0, -44.0], [0, -48.0]], {
+      /* 地面指引：从广场一路指到街尽头的银行 */
+      P.exitRoute(ctx, [[0, 21.0], [0, -12.0], [0, -40.0], [0, -47.0]], {
         mat: M.signGreen, width: 0.30, arrowEvery: 6.0, size: 1.8
       });
-      P.floorExit(ctx, 0, -47.0, 0, -1, { w: 2.8, d: 2.8, label: '出口', sub: 'EXIT' });
+      P.floorExit(ctx, 0, -47.5, 0, -1, { w: 2.8, d: 2.8, label: '银行', sub: 'BANK' });
 
       /* ============================================================
          NPC —— 街上的人
          ============================================================ */
-      ctx.makePatrol({
+      /* 街上的人 —— 上班的时候，他们就是你的客人 */
+      var streetPeople = [];
+      streetPeople.push(ctx.makePatrol({
         shirt: M.plum, pants: M.cloth2, hair: M.hair2, bag: M.binGreen, speed: 0.9,
         path: [[-4.0, 18.0], [-4.0, -30.0], [4.0, -30.0], [4.0, 18.0]]
-      });
-      ctx.makePatrol({
+      }));
+      streetPeople.push(ctx.makePatrol({
         shirt: M.terracotta, pants: M.cloth2, hair: M.hair3, bag: M.teal, scale: 0.8, speed: 1.1,
         path: [[-2.0, 20.0], [-2.0, -8.0], [-4.0, -8.0], [-4.0, 20.0]]
-      });
-      ctx.makePatrol({
+      }));
+      streetPeople.push(ctx.makePatrol({
         shirt: M.olive, pants: M.cloth2, hair: M.hair, bag: M.caution, speed: 0.85,
         path: [[4.0, 16.0], [4.0, -44.0], [-4.0, -44.0], [-4.0, 16.0]]
-      });
-      ctx.makePatrol({
+      }));
+      streetPeople.push(ctx.makePatrol({
         shirt: M.sand, pants: M.cloth2, hair: M.hair2, speed: 0.55,
         path: [[6.0, 8.0], [6.0, -18.0], [-6.0, -18.0], [-6.0, 8.0]]
-      });
+      }));
       /* 站着聊天的人 */
-      ctx.makeStatic({ x: 6.6, z: 12.0, yaw: -1.4, shirt: M.cloth2, pants: M.cloth2, hair: M.hair });
-      ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 });
-      ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 });
+      streetPeople.push(ctx.makeStatic({ x: 6.6, z: 12.0, yaw: -1.4, shirt: M.cloth2, pants: M.cloth2, hair: M.hair }));
+      streetPeople.push(ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 }));
+      streetPeople.push(ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 }));
+
+      /* 在上班的话，街上的人可以买你的东西（你抽一成） */
+      if (VR.game.job && VR.game.job.on) {
+        for (var sp = 0; sp < streetPeople.length; sp++) {
+          (function (rec, idx) {
+            ctx.interact('sellNpc_' + idx, rec.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+              VR.economy.openSellToNpc();
+            });
+            VR.TIPS['sellNpc_' + idx] = {
+              title: '客人',
+              body: '上班的时候把东西卖给他 —— 卖一份你抽一成，直接进账。'
+            };
+          })(streetPeople[sp], sp);
+        }
+      }
+
+      /* 主动搭话的骗子 —— 走到你跟前就开口，不用你按 E */
+      var scammer = ctx.makeApproach({
+        x: 3.6, z: -14.0, yaw: 0,
+        shirt: M.cloth, pants: M.cloth2, hair: M.hair2,
+        speed: 1.4, stopAt: 1.7, maxFollow: 40,
+        autoTalk: true, onTalk: function () { VR.scamTalk(); }
+      });
+      ctx.interact('scammer', scammer.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+        VR.scamTalk();
+      });
+      VR.TIPS.scammer = {
+        title: '陌生男人',
+        body: '这种人自己凑上来搭话、还要你掏钱的 —— 十有八九有目的。' +
+              '不认识的人给的东西、让的便宜，别要。'
+      };
       /* 水果摊主 */
       ctx.makeStatic({ x: 6.4, z: -9.6, yaw: -Math.PI / 2, shirt: M.sand, pants: M.cloth2, hair: M.hair2 });
       /* 公交站等车的人 */

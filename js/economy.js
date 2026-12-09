@@ -14,6 +14,8 @@
   var workPanel, workTitle, workFill, workNote;
 
   var uiOpen = false;          /* 商店/箱子界面开着 */
+  var swingCd = 0;             /* 挥工具的冷却 */
+  var sellRate = 0.6;          /* 当前卖出价比例 */
   var shopMode = null;         /* 当前是买还是卖 */
   var shopCtx = null;          /* 当前店铺 id */
   var work = null;             /* 干活任务 */
@@ -147,6 +149,7 @@
       }
     }
 
+    if (swingCd > 0) swingCd -= dt;
     updateHud();
     updateWork(dt);
     updateThief(dt);
@@ -170,6 +173,120 @@
   }
 
   /* ================================================================
+     挥工具
+     —— 按"使用"就挥一下；打到人就是伤害，打到东西就是破坏
+     ================================================================ */
+  function swingTool(it) {
+    if (!it || !it.tool) return;
+    if (swingCd > 0) {
+      VR.engine.showBanner('刚挥过一下', '歇口气再挥');
+      return;
+    }
+    swingCd = 0.7;
+    VR.engine.showSwing(it.icon);
+    var r = VR.engine.swingHit(it.tool.power);
+    if (r.kind === 'npc') {
+      if (r.result === 'down') {
+        VR.engine.showBanner('他倒下了', '下手别太重。这下他是跑不掉了');
+      } else {
+        VR.engine.showBanner('打到了', '他踉跄了一步（' + it.tool.name + '）');
+      }
+    } else if (r.kind === 'break') {
+      /* 砸坏东西的提示由引擎弹出 */
+    } else {
+      VR.engine.showBanner('挥了一下', '前面没碰到东西');
+    }
+  }
+
+  /* ================================================================
+     银行：存款有利息
+     ================================================================ */
+  function bankDeposit(amount) {
+    var g = VR.game;
+    if (amount <= 0) return { ok: false, why: '要存多少？' };
+    if (g.money < amount) return { ok: false, why: '身上没那么多钱' };
+    g.money -= amount;
+    g.bank = (g.bank || 0) + amount;
+    updateHud();
+    return { ok: true, balance: g.bank };
+  }
+  function bankWithdraw(amount) {
+    var g = VR.game;
+    if (amount <= 0) return { ok: false, why: '要取多少？' };
+    if ((g.bank || 0) < amount) return { ok: false, why: '账上没那么多' };
+    g.bank -= amount;
+    g.money += amount;
+    updateHud();
+    return { ok: true, balance: g.bank };
+  }
+  /* 每天结算一次利息 */
+  function bankInterest() {
+    var g = VR.game;
+    if (!g.bank) return 0;
+    var gain = Math.floor(g.bank * VR.CYCLE.bankRate);
+    g.bank += gain;
+    if (gain > 0) {
+      VR.engine.showBanner('存款有利息了', '账上多了 ' + gain + ' 块（每天 ' +
+        Math.round(VR.CYCLE.bankRate * 100) + '%）');
+    }
+    return gain;
+  }
+
+  /* ================================================================
+     上班：打卡上班 → 卖东西给 NPC → 打卡下班
+     ================================================================ */
+  function clockIn(shopId) {
+    var def = VR.SHOPS[shopId];
+    var hours = def.shift || 8;
+    VR.game.job = {
+      shopId: shopId, wage: def.wages[0], hours: hours,
+      start: VR.game.clock, sales: 0, on: true
+    };
+    return VR.game.job;
+  }
+
+  function clockOut() {
+    var j = VR.game.job;
+    if (!j) return null;
+    var worked = (VR.game.clock - j.start) / VR.CYCLE.hourSec;   /* 游戏小时 */
+    var ratio = Math.max(0, Math.min(1, worked / j.hours));
+    var g = VR.game;
+    g.job = null;
+    if (ratio >= 1) {
+      g.money += j.wage;
+      updateHud();
+      return { full: true, wage: j.wage, ratio: ratio, sales: j.sales };
+    }
+    /* 时间不够 —— 工钱按比例倒扣 */
+    var cut = Math.round(j.wage * (1 - ratio));
+    g.money -= cut;
+    if (g.money < 0) g.money = 0;
+    updateHud();
+    return { full: false, wage: j.wage, cut: cut, ratio: ratio, sales: j.sales };
+  }
+
+  function onShift() {
+    return !!(VR.game.job && VR.game.job.on);
+  }
+
+  /* 上班时把东西卖给街上的 NPC —— 自己拿 10% */
+  function sellToNpc(slotIndex) {
+    var j = VR.game.job;
+    if (!j) return { ok: false };
+    var slots = VR.inventory.slots();
+    var it = slots[slotIndex];
+    if (!it) return { ok: false };
+    var price = Math.floor(it.value * VR.CYCLE.workRate);
+    if (price <= 0) return { ok: false, why: '这东西他看不上' };
+    slots[slotIndex] = null;
+    j.sales += price;
+    VR.game.money += price;
+    VR.inventory.closeSlot();
+    updateHud();
+    return { ok: true, price: price, item: it };
+  }
+
+  /* ================================================================
      商店界面
      ================================================================ */
   function openShop(shopId) {
@@ -187,7 +304,52 @@
   function openSell(shopId) {
     if (shopId) openShop(shopId);
     shopMode = 'sell';
+    sellRate = 0.6;
     renderShop('sell');
+  }
+
+  /* 上班时卖给街上的 NPC：自己拿 10% */
+  function openSellToNpc() {
+    if (!onShift()) return;
+    uiOpen = true;
+    shopCtx = 'npc';
+    sellRate = VR.CYCLE.workRate;
+    if (shopPanel) shopPanel.hidden = false;
+    if (shopTitle) shopTitle.textContent = '把东西卖给客人';
+    if (shopSub) shopSub.textContent = '客人只肯给零头，但卖出去就是你的提成';
+    if (shopMoney) shopMoney.textContent = VR.game.money;
+    shopList.innerHTML = '';
+    var slots = VR.inventory.slots();
+    var any = false;
+    for (var i = 0; i < slots.length; i++) {
+      (function (idx) {
+        var it = slots[idx];
+        if (!it) return;
+        any = true;
+        var pr = Math.floor(it.value * VR.CYCLE.workRate);
+        var row = document.createElement('div');
+        row.className = 'panel-row';
+        row.innerHTML = '<span class="ico">' + it.icon + '</span>' +
+          '<span class="nm">' + it.name + ' <small>卖 ' + pr + ' 块</small></span>' +
+          '<span class="pr">' + pr + '</span>';
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = '卖给他';
+        b.addEventListener('click', function () {
+          var r = sellToNpc(idx);
+          if (r.ok) {
+            VR.engine.showBanner('卖掉了' + r.item.name, '提成 ' + r.price + ' 块直接进账');
+            openSellToNpc();
+          } else if (r.why) VR.engine.showBanner('卖不掉', r.why);
+        });
+        row.appendChild(b);
+        shopList.appendChild(row);
+      })(i);
+    }
+    if (!any) shopList.innerHTML = '<p class="panel-empty">你身上没有可以卖的东西。</p>';
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'panel-close'; back.textContent = '不卖了';
+    back.addEventListener('click', closeShop);
+    shopList.appendChild(back);
   }
 
   function closeShop() {
@@ -209,7 +371,7 @@
   /* 列表模式：买 / 卖 / 换 */
   function renderShop(mode, pendingItem) {
     if (!shopList) return;
-    var def = VR.SHOPS[shopCtx];
+    var def = VR.SHOPS[shopCtx] || { name: '买家' };
     if (!def) return;
     if (shopMoney) shopMoney.textContent = VR.game.money;
     if (shopSub) {
@@ -220,6 +382,7 @@
     shopList.innerHTML = '';
 
     if (mode === 'sell') {
+      var rate = sellRate;
       var slots = VR.inventory.slots();
       var any = false;
       for (var i = 0; i < slots.length; i++) {
@@ -228,8 +391,19 @@
           if (!it) return;
           any = true;
           addRow(it.icon, it.name + ' <small>' + it.desc + '</small>',
-            '卖 ¥' + Math.floor(it.value * 0.6), '卖出', '', function () {
-              var r = VR.inventory.sell(idx);
+            '卖 ¥' + Math.floor(it.value * rate), '卖出', '', function () {
+              var r = (rate === 0.6)
+                ? VR.inventory.sell(idx)
+                : (function () {
+                    var sl = VR.inventory.slots();
+                    var one = sl[idx];
+                    if (!one) return { ok: false };
+                    var pr = Math.floor(one.value * rate);
+                    sl[idx] = null;
+                    VR.game.money += pr;
+                    VR.inventory.closeSlot();
+                    return { ok: true, price: pr, item: one };
+                  })();
               if (r.ok) {
                 VR.engine.showBanner('卖掉了' + r.item.name, '进账 ¥' + r.price);
                 renderShop('sell');
@@ -486,6 +660,14 @@
     isNight: isNight,
     openShop: openShop,
     openSell: openSell,
+    openSellToNpc: openSellToNpc,
+    swingTool: swingTool,
+    bankDeposit: bankDeposit,
+    bankWithdraw: bankWithdraw,
+    bankInterest: bankInterest,
+    clockIn: clockIn,
+    clockOut: clockOut,
+    onShift: onShift,
     closeShop: closeShop,
     closeStore: closeStore,
     closeAll: closeAll,

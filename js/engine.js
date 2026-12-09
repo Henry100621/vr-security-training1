@@ -208,12 +208,21 @@
      地面上的"出口指引"、墙上的指示牌，都是这样画的
      flat = true 时平铺在地面上，否则竖着挂
      ================================================================ */
-  function decal(draw, w, h, x, y, z, ry, flat) {
+  /* mirror = true：贴图左右翻转。
+     竖着的牌子转到 180 度朝外时，贴图会被镜像 —— 打开这个开关字才正 */
+  function decal(draw, w, h, x, y, z, ry, flat, parent, mirror) {
     var c = document.createElement('canvas');
-    c.width = 512; c.height = 512;
+    /* 画布比例跟着平面走 —— 不然字会被拉长 */
+    c.width = 512;
+    c.height = Math.max(64, Math.round(512 * h / w));
     var g2 = c.getContext('2d');
-    draw(g2, 512, 512);
+    draw(g2, c.width, c.height);
     var tex = new T.CanvasTexture(c);
+    if (mirror) {
+      tex.wrapS = T.RepeatWrapping;
+      tex.repeat.x = -1;
+      tex.offset.x = 1;
+    }
     var mm = new T.MeshBasicMaterial({
       map: tex, transparent: true, depthWrite: false, side: T.DoubleSide
     });
@@ -223,7 +232,7 @@
     if (ry) grp.rotation.y = ry;
     grp.add(mesh);
     if (flat) mesh.rotation.x = -Math.PI / 2;
-    scene.add(grp);
+    if (parent) parent.add(grp); else scene.add(grp);
     return grp;
   }
   /* 平铺在地面上的一小块贴图。y 默认高于街面，免得被马路和人行道盖住 */
@@ -250,6 +259,38 @@
         };
         break;
       }
+    }
+  }
+
+  /* 可破坏的物件 —— 钥匙是登记名，值是 { hp, onBreak } */
+  var breakables = {};
+
+  /* 登记一个"能被工具砸坏"的东西。
+     手里有工具就直接砸坏，没工具就提示一下 */
+  function registerBreakable(key, g, focusLocal, hp, onBreak, tipKey) {
+    breakables[key] = { hp: hp, onBreak: onBreak };
+    registerInteract(key, g, focusLocal, function () {
+      var tool = VR.engine.bestTool ? VR.engine.bestTool() : null;
+      if (tool) { doBreak(key, tool); return; }
+      VR.engine.showTip(tipKey || key);
+    });
+    VR.TIPS[key] = {
+      title: '砸不开',
+      body: '光用手弄不动 —— 得有一件趁手的工具。' +
+            '五金工具店有斧头、小刀、锤子、撬棍。'
+    };
+  }
+
+  function doBreak(key, tool) {
+    var b = breakables[key];
+    if (!b) return;
+    b.hp -= (tool.tool && tool.tool.power) || 1;
+    if (b.hp <= 0) {
+      delete breakables[key];
+      if (b.onBreak) b.onBreak();
+      VR.engine.showBanner('砸坏了', '这下能过去了');
+    } else {
+      VR.engine.showBanner('砸了一下', '还不够 —— 再来几下');
     }
   }
 
@@ -619,7 +660,8 @@
     npc.group.rotation.y = opt.yaw || 0;
     scene.add(npc.group);
     var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'static',
-              phase: Math.random() * 6.28, sway: Math.random() * 6.28 };
+              phase: Math.random() * 6.28, sway: Math.random() * 6.28,
+              hp: opt.hp || 3, maxHp: opt.hp || 3, down: false };
     npcs.push(o);
     return o;
   }
@@ -633,6 +675,9 @@
     npc.group.rotation.y = opt.yaw || 0;
     scene.add(npc.group);
     var o = { n: npc, path: null, baseY: opt.y || 0, kind: 'approach',
+              hp: opt.hp || 3, maxHp: opt.hp || 3, down: false,
+              autoTalk: opt.autoTalk || false, onTalk: opt.onTalk || null,
+              talked: false,
               speed: opt.speed || 0.75, stopAt: opt.stopAt || 1.7,
               phase: Math.random() * 6.28, radius: opt.radius,
               route: opt.route ? opt.route.slice() : null, ri: 0,
@@ -788,6 +833,11 @@
 
     if (fd < stopAt) {
       faceToward(g, dx, dz, dt, 3);
+      /* 有些人是自己开口的 —— 走到你跟前就开始搭话 */
+      if (o.autoTalk && !o.talked && fd < 2.3) {
+        o.talked = true;
+        if (o.onTalk) o.onTalk();
+      }
       o.phase += dt;
       var br = Math.sin(o.phase * 1.6) * 0.012;
       n.head.position.y = 1.86 + br;
@@ -934,6 +984,8 @@
       VR.game.hostages = null;
       VR.game.bindRope = null;
       VR.game.warehouseDone = false;
+      VR.game.hostageDone = false;
+      VR.game.boundBy = null;
       VR.scenes[name].build(ctx);
       /* 出生点 —— opts.spawn 可以覆盖默认出生点（从隔壁场景进来时用） */
       var sp = opts.spawn || def.spawn || { x: 0, z: 6, yaw: 0 };
@@ -1010,6 +1062,103 @@
     fadeEl.style.opacity = '0';
   }
 
+  /* ---------- 挥工具：判定打到了什么 ---------- */
+  /* 返回 { kind:'npc'|'break'|'none', npc, key } */
+  function swingHit(power) {
+    var camPos = camera.position;
+    var fwd = new T.Vector3();
+    camera.getWorldDirection(fwd);
+    var f = new T.Vector3(fwd.x, 0, fwd.z);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+
+    /* 先看人 —— 比可交互范围大，扇形也更宽 */
+    var hitNpc = null, hitD = 1e9;
+    for (var i = 0; i < npcs.length; i++) {
+      var o = npcs[i];
+      if (o.down) continue;
+      var p = o.n.group.position;
+      var dx = p.x - camPos.x, dz = p.z - camPos.z;
+      var d = Math.hypot(dx, dz);
+      if (d > 2.3) continue;
+      var dir = new T.Vector3(dx, 0, dz);
+      if (dir.lengthSq() < 1e-6) continue;
+      dir.normalize();
+      if (dir.dot(f) < 0.30) continue;          /* 大约 70 度的扇形 */
+      if (d < hitD) { hitD = d; hitNpc = o; }
+    }
+
+    /* 再看能不能砸坏东西 */
+    var hitKey = null, hitBD = 1e9;
+    for (var k in breakables) {
+      var e = interactRoots[k];
+      if (!e) continue;
+      var w = worldFocus(k);
+      var bdx = w.x - camPos.x, bdz = w.z - camPos.z;
+      var bd = Math.hypot(bdx, bdz);
+      if (bd > 2.3) continue;
+      var bdir = new T.Vector3(bdx, 0, bdz);
+      if (bdir.lengthSq() < 1e-6) continue;
+      bdir.normalize();
+      if (bdir.dot(f) < 0.30) continue;
+      if (bd < hitBD) { hitBD = bd; hitKey = k; }
+    }
+
+    /* 人比东西近就先打人 */
+    if (hitNpc && hitD <= hitBD) {
+      hitNpc.hp = (hitNpc.hp || 3) - (power || 1);
+      var res = hitNpc.hp <= 0 ? 'down' : 'hurt';
+      if (res === 'down') {
+        hitNpc.down = true;
+        hitNpc.kind = 'static';
+        hitNpc.n.group.rotation.x = -Math.PI / 2;
+        hitNpc.n.group.position.y = -0.35;
+      }
+      if (VR.onNpcHurt) VR.onNpcHurt(hitNpc, res);
+      return { kind: 'npc', npc: hitNpc, result: res };
+    }
+    if (hitKey) {
+      doBreak(hitKey, { tool: { power: power || 1 } });
+      return { kind: 'break', key: hitKey };
+    }
+    return { kind: 'none' };
+  }
+
+  /* ---------- 挥工具的动画 ---------- */
+  var swingMesh = null;
+  function showSwing(icon) {
+    if (swingMesh) { scene.remove(swingMesh); swingMesh = null; }
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var g2 = c.getContext('2d');
+    g2.font = '96px serif';
+    g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.fillText(icon || '🔨', 64, 68);
+    var tex = new T.CanvasTexture(c);
+    var mm = new T.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false });
+    var mesh = new T.Mesh(new T.PlaneGeometry(0.45, 0.45), mm);
+    /* 放在玩家正前方，跟着视线走 */
+    var fwd = new T.Vector3();
+    camera.getWorldDirection(fwd);
+    var right = new T.Vector3().crossVectors(fwd, camera.up).normalize();
+    var pos = camera.position.clone().add(fwd.multiplyScalar(1.0)).add(right.multiplyScalar(0.45));
+    pos.y -= 0.25;
+    mesh.position.copy(pos);
+    mesh.renderOrder = 999;
+    scene.add(mesh);
+    swingMesh = mesh;
+    var t0 = performance.now();
+    function step() {
+      if (!swingMesh) return;
+      var t = (performance.now() - t0) / 320;
+      if (t >= 1) { scene.remove(swingMesh); swingMesh = null; return; }
+      mesh.rotation.z = -1.1 + t * 2.4;
+      mesh.position.y = pos.y + Math.sin(t * Math.PI) * 0.12;
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   /* ---------- 场景标题横幅 ---------- */
   function showBanner(title, sub) {
     var el = document.getElementById('banner');
@@ -1031,6 +1180,7 @@
     box: box, solid: solid, cyl: cyl, sphere: sphere, hotspot: hotspot,
     invisibleBlocker: invisibleBlocker,
     decal: decal, floorDecal: floorDecal,
+    registerBreakable: registerBreakable,
     group: group, part: part, partCyl: partCyl, partSph: partSph,
     blockGroup: blockGroup,
     interact: registerInteract,
@@ -1286,6 +1436,20 @@
     get mode() { return mode; },
     setMode: setMode,
     setDaylight: setDaylight,
+    showSwing: showSwing,
+    swingHit: swingHit,
+    registerBreakable: registerBreakable,
+    breakables: function () { return breakables; },
+    bestTool: function () {
+      var slots = VR.inventory ? VR.inventory.slots() : [];
+      var best = null;
+      for (var i = 0; i < slots.length; i++) {
+        var it = slots[i];
+        if (!it || !it.tool) continue;
+        if (!best || it.tool.power > best.tool.power) best = it;
+      }
+      return best;
+    },
     setHunger: function (n) {
       for (var i = 0; i < hungerPips3D.length; i++) {
         var on = i < n;
