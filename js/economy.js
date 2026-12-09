@@ -241,14 +241,129 @@
   /* ================================================================
      上班：打卡上班 → 卖东西给 NPC → 打卡下班
      ================================================================ */
+  /* 老板给你一批要卖的货 */
+  function makeStock(shopId) {
+    var def = VR.SHOPS[shopId];
+    var pool = (def.items || []).slice();
+    if (!pool.length) pool = ['water', 'baozi', 'book', 'lamp'];
+    /* 先打乱，再挑几种不重样的 —— 老板不会让你卖同一样东西五件 */
+    var bag = pool.slice();
+    for (var k = bag.length - 1; k > 0; k--) {
+      var r = Math.floor(Math.random() * (k + 1));
+      var tmp = bag[k]; bag[k] = bag[r]; bag[r] = tmp;
+    }
+    var stock = [];
+    var kinds = Math.min(bag.length, 3 + Math.floor(Math.random() * 2));   /* 3~4 种 */
+    for (var i = 0; i < kinds; i++) {
+      var it = VR.ITEMS[bag[i]];
+      if (!it) continue;
+      var qty = 1 + Math.floor(Math.random() * 2);
+      stock.push({ id: bag[i], qty: qty, name: it.name, icon: it.icon, value: it.value });
+    }
+    return stock;
+  }
+
   function clockIn(shopId) {
     var def = VR.SHOPS[shopId];
     var hours = def.shift || 8;
     VR.game.job = {
       shopId: shopId, wage: def.wages[0], hours: hours,
-      start: VR.game.clock, sales: 0, on: true
+      start: VR.game.clock, sales: 0, on: true,
+      stock: makeStock(shopId), total: 0
     };
+    var t = 0;
+    for (var i = 0; i < VR.game.job.stock.length; i++) t += VR.game.job.stock[i].qty;
+    VR.game.job.total = t;
     return VR.game.job;
+  }
+
+  /* 街上还剩多少货没卖 */
+  function jobStockLeft() {
+    var j = VR.game.job;
+    if (!j) return 0;
+    var n = 0;
+    for (var i = 0; i < j.stock.length; i++) n += j.stock[i].qty;
+    return n;
+  }
+
+  /* 问这个人买不买 —— 有些人买，有些人就是不要 */
+  function trySellTo(npc, idx) {
+    var j = VR.game.job;
+    if (!j || !j.stock.length) {
+      return { ok: false, why: '今天没有要卖的货了' };
+    }
+    var it = j.stock[idx];
+    if (!it) return { ok: false, why: '这件已经卖掉了' };
+    if (npc && npc.buys === false) {
+      var line = npc.refuse || '这个我用不上。';
+      VR.engine.showBanner('他不买', line);
+      VR.engine.showTip('noBuy');
+      return { ok: false, refused: true, why: line };
+    }
+    /* 便宜货也得有点赚头 —— 至少 1 块 */
+    var price = Math.max(1, Math.round(it.value * VR.CYCLE.workRate)) * it.qty;
+    it.qty -= 1;
+    if (it.qty <= 0) j.stock.splice(idx, 1);
+    j.sales += price;
+    VR.game.money += price;
+    VR.inventory.closeSlot();
+    updateHud();
+    return { ok: true, price: price, item: it, left: jobStockLeft() };
+  }
+
+  /* 问某个路人买不买 */
+  function openSellTo(npc) {
+    if (!onShift()) {
+      VR.engine.showBanner('现在没在上班', '先去店里问问能不能打工');
+      VR.engine.showTip('noJob');
+      return;
+    }
+    var j = VR.game.job;
+    if (!j.stock.length) {
+      VR.engine.showBanner('货卖完了', '今天的活干完了 —— 回去打卡下班吧');
+      return;
+    }
+    uiOpen = true;
+    VR.ui.setOpen('shop', true);
+    shopCtx = 'npc';
+    sellRate = VR.CYCLE.workRate;
+    if (shopPanel) shopPanel.hidden = false;
+    if (shopTitle) shopTitle.textContent = '问他买不买';
+    if (shopSub) shopSub.textContent = '今天要卖的货还剩 ' + jobStockLeft() +
+      ' 件 —— 卖不完要扣钱';
+    if (shopMoney) shopMoney.textContent = VR.game.money;
+    shopList.innerHTML = '';
+    for (var i = 0; i < j.stock.length; i++) {
+      (function (idx) {
+        var it = j.stock[idx];
+        var pr = Math.max(1, Math.round(it.value * VR.CYCLE.workRate)) * it.qty;
+        var row = document.createElement('div');
+        row.className = 'panel-row';
+        row.innerHTML = '<span class="ico">' + it.icon + '</span>' +
+          '<span class="nm">' + it.name + ' ×' + it.qty +
+          ' <small>提成 ' + pr + ' 块</small></span><span class="pr">' + pr + '</span>';
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = '卖给他';
+        b.addEventListener('click', function () {
+          var r = trySellTo(npc, idx);
+          if (r.ok) {
+            VR.engine.showBanner('卖出' + r.item.name, '提成 ' + r.price + ' 块直接进账');
+            if (r.left <= 0) {
+              VR.engine.showBanner('货全卖完了！', '回去打卡下班吧');
+              closeShop();
+            } else {
+              openSellTo(npc);
+            }
+          }
+        });
+        row.appendChild(b);
+        shopList.appendChild(row);
+      })(i);
+    }
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'panel-close'; back.textContent = '不卖了';
+    back.addEventListener('click', closeShop);
+    shopList.appendChild(back);
   }
 
   function clockOut() {
@@ -257,18 +372,28 @@
     var worked = (VR.game.clock - j.start) / VR.CYCLE.hourSec;   /* 游戏小时 */
     var ratio = Math.max(0, Math.min(1, worked / j.hours));
     var g = VR.game;
+    /* 货没卖完 —— 照价赔 */
+    var owed = 0, leftCount = 0;
+    for (var i = 0; i < j.stock.length; i++) {
+      owed += j.stock[i].value * j.stock[i].qty;
+      leftCount += j.stock[i].qty;
+    }
     g.job = null;
     if (ratio >= 1) {
       g.money += j.wage;
+      if (owed > 0) { g.money -= owed; if (g.money < 0) g.money = 0; }
       updateHud();
-      return { full: true, wage: j.wage, ratio: ratio, sales: j.sales };
+      return { full: true, wage: j.wage, ratio: ratio, sales: j.sales,
+               owed: owed, leftCount: leftCount };
     }
     /* 时间不够 —— 工钱按比例倒扣 */
     var cut = Math.round(j.wage * (1 - ratio));
     g.money -= cut;
+    if (owed > 0) { g.money -= owed; if (g.money < 0) g.money = 0; }
     if (g.money < 0) g.money = 0;
     updateHud();
-    return { full: false, wage: j.wage, cut: cut, ratio: ratio, sales: j.sales };
+    return { full: false, wage: j.wage, cut: cut, ratio: ratio, sales: j.sales,
+             owed: owed, leftCount: leftCount };
   }
 
   function onShift() {
@@ -664,6 +789,9 @@
   /* ================================================================
      对外接口
      ================================================================ */
+  /* 仓库栏的"吃掉"直接调 VR.eat */
+  VR.eat = eat;
+
   VR.economy = {
     init: init,
     update: update,
@@ -672,6 +800,9 @@
     openShop: openShop,
     openSell: openSell,
     openSellToNpc: openSellToNpc,
+    openSellTo: openSellTo,
+    trySellTo: trySellTo,
+    jobStockLeft: jobStockLeft,
     swingTool: swingTool,
     bankDeposit: bankDeposit,
     bankWithdraw: bankWithdraw,

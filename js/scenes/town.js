@@ -319,43 +319,41 @@
       /* ============================================================
          NPC —— 街上的人
          ============================================================ */
-      /* 街上的人 —— 上班的时候，他们就是你的客人 */
+      /* 街上的人 —— 上班的时候，他们就是你的客人。
+         每个人买不买不一样：有的看见货就掏钱，有的看一眼就摇头。 */
       var streetPeople = [];
-      streetPeople.push(ctx.makePatrol({
+      var REFUSE = [
+        '这个我用不上。',
+        '我家不缺这个。',
+        '我得想想……算了吧。',
+        '这个我不要，你找别人吧。',
+        '便宜没好货，我不要。'
+      ];
+      function citizen(rec) {
+        rec.buys = Math.random() < 0.55;
+        rec.refuse = REFUSE[Math.floor(Math.random() * REFUSE.length)];
+        return rec;
+      }
+      streetPeople.push(citizen(ctx.makePatrol({
         shirt: M.plum, pants: M.cloth2, hair: M.hair2, bag: M.binGreen, speed: 0.9,
         path: [[-4.0, 18.0], [-4.0, -30.0], [4.0, -30.0], [4.0, 18.0]]
-      }));
-      streetPeople.push(ctx.makePatrol({
+      })));
+      streetPeople.push(citizen(ctx.makePatrol({
         shirt: M.terracotta, pants: M.cloth2, hair: M.hair3, bag: M.teal, scale: 0.8, speed: 1.1,
         path: [[-2.0, 20.0], [-2.0, -8.0], [-4.0, -8.0], [-4.0, 20.0]]
-      }));
-      streetPeople.push(ctx.makePatrol({
+      })));
+      streetPeople.push(citizen(ctx.makePatrol({
         shirt: M.olive, pants: M.cloth2, hair: M.hair, bag: M.caution, speed: 0.85,
         path: [[4.0, 16.0], [4.0, -44.0], [-4.0, -44.0], [-4.0, 16.0]]
-      }));
-      streetPeople.push(ctx.makePatrol({
+      })));
+      streetPeople.push(citizen(ctx.makePatrol({
         shirt: M.sand, pants: M.cloth2, hair: M.hair2, speed: 0.55,
         path: [[6.0, 8.0], [6.0, -18.0], [-6.0, -18.0], [-6.0, 8.0]]
-      }));
+      })));
       /* 站着聊天的人 */
-      streetPeople.push(ctx.makeStatic({ x: 6.6, z: 12.0, yaw: -1.4, shirt: M.cloth2, pants: M.cloth2, hair: M.hair }));
-      streetPeople.push(ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 }));
-      streetPeople.push(ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 }));
-
-      /* 在上班的话，街上的人可以买你的东西（你抽一成） */
-      if (VR.game.job && VR.game.job.on) {
-        for (var sp = 0; sp < streetPeople.length; sp++) {
-          (function (rec, idx) {
-            ctx.interact('sellNpc_' + idx, rec.n.group, new T.Vector3(0, 1.35, 0.2), function () {
-              VR.economy.openSellToNpc();
-            });
-            VR.TIPS['sellNpc_' + idx] = {
-              title: '客人',
-              body: '上班的时候把东西卖给他 —— 卖一份你抽一成，直接进账。'
-            };
-          })(streetPeople[sp], sp);
-        }
-      }
+      streetPeople.push(citizen(ctx.makeStatic({ x: 6.6, z: 12.0, yaw: -1.4, shirt: M.cloth2, pants: M.cloth2, hair: M.hair })));
+      streetPeople.push(citizen(ctx.makeStatic({ x: 5.9, z: 13.0, yaw: -1.0, shirt: M.olive, pants: M.cloth2, hair: M.hair2 })));
+      streetPeople.push(citizen(ctx.makeStatic({ x: -6.6, z: -8.0, yaw: 1.3, shirt: M.cloth, pants: M.cloth2, hair: M.hair3 })));
 
       /* 主动搭话的骗子 —— 走到你跟前就开口，不用你按 E */
       var scammer = ctx.makeApproach({
@@ -373,10 +371,10 @@
               '不认识的人给的东西、让的便宜，别要。'
       };
       /* 水果摊主 */
-      ctx.makeStatic({ x: 6.4, z: -9.6, yaw: -Math.PI / 2, shirt: M.sand, pants: M.cloth2, hair: M.hair2 });
+      streetPeople.push(citizen(ctx.makeStatic({ x: 6.4, z: -9.6, yaw: -Math.PI / 2, shirt: M.sand, pants: M.cloth2, hair: M.hair2 })));
       /* 公交站等车的人 */
-      ctx.makeStatic({ x: 7.4, z: 22.5, yaw: Math.PI, shirt: M.slate, pants: M.cloth2, hair: M.hair3 });
-      ctx.makeStatic({ x: 7.4, z: 24.0, yaw: Math.PI, shirt: M.terracotta, pants: M.cloth2, hair: M.hair2, scale: 0.92 });
+      streetPeople.push(citizen(ctx.makeStatic({ x: 7.4, z: 22.5, yaw: Math.PI, shirt: M.slate, pants: M.cloth2, hair: M.hair3 })));
+      streetPeople.push(citizen(ctx.makeStatic({ x: 7.4, z: 24.0, yaw: Math.PI, shirt: M.terracotta, pants: M.cloth2, hair: M.hair2, scale: 0.92 })));
 
       /* 保安 —— 银行和珠宝店这种地方必须有 */
       var guardSeq = 0;
@@ -405,11 +403,12 @@
 
       /* 会进店的人 —— 走到门口就进去待一会儿再出来 */
       function shopper(x, z, doorX, doorZ, shirt, hair, speed) {
-        var rec = ctx.makePatrol({
+        var rec = citizen(ctx.makePatrol({
           shirt: shirt, pants: M.cloth2, hair: hair, speed: speed || 0.8,
           path: [[x, z], [doorX, doorZ], [x, z]]
-        });
+        }));
         shoppers.push({ rec: rec, door: { x: doorX, z: doorZ }, until: 0, inside: false, wait: 6 + Math.random() * 8 });
+        streetPeople.push(rec);
       }
       shopper(4.0, 14.0, 7.6, 13.0, M.cloth, M.hair, 0.95);
       shopper(-4.0, 4.0, -7.6, 2.0, M.plum, M.hair2, 0.85);
@@ -418,6 +417,21 @@
       shopper(2.0, -40.0, 0, -49.6, M.slate, M.hair2, 0.8);
       shopper(-2.0, -44.0, 0, -49.6, M.terracotta, M.hair, 0.75);
       shopper(2.0, 16.0, -7.6, 13.0, M.binGreen, M.hair3, 0.85);
+
+      /* 街上的人都能问"买不买" —— 上班时卖货，没上班就聊两句。
+         放在最后注册，因为上面还有店员、摊主、进出店的人要加进来。 */
+      for (var sp = 0; sp < streetPeople.length; sp++) {
+        (function (rec, idx) {
+          ctx.interact('sellNpc_' + idx, rec.n.group, new T.Vector3(0, 1.35, 0.2), function () {
+            VR.economy.openSellTo(rec);
+          });
+          VR.TIPS['sellNpc_' + idx] = {
+            title: '街上的路人',
+            body: '上班的时候，问问他买不买你手里的货。' +
+                  '有人买、有人不要 —— 卖不完是要扣钱的。'
+          };
+        })(streetPeople[sp], sp);
+      }
 
       /* 危险区提示 NPC —— 路口 */
       var roadNpc = ctx.makeApproach({

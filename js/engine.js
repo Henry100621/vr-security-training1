@@ -128,6 +128,11 @@
       crate:      mat(0x9b8358),
       dark:       mat(0x2b2a28)
     };
+    /* 这些材质是全局共用的 —— 切场景的时候不能释放它们。
+       释放了下个场景要重新编译着色器、重新上传贴图 —— 进店会卡一下 */
+    for (var mk in M) {
+      if (M[mk] && M[mk].userData) M[mk].userData.shared = true;
+    }
   }
 
   /* ================================================================
@@ -210,14 +215,22 @@
      ================================================================ */
   /* mirror = true：贴图左右翻转。
      竖着的牌子转到 180 度朝外时，贴图会被镜像 —— 打开这个开关字才正 */
-  function decal(draw, w, h, x, y, z, ry, flat, parent, mirror) {
-    var c = document.createElement('canvas');
-    /* 画布比例跟着平面走 —— 不然字会被拉长 */
-    c.width = 512;
-    c.height = Math.max(64, Math.round(512 * h / w));
-    var g2 = c.getContext('2d');
-    draw(g2, c.width, c.height);
-    var tex = new T.CanvasTexture(c);
+  var decalCache = {};
+  function decal(draw, w, h, x, y, z, ry, flat, parent, mirror, cacheKey) {
+    var tex = null;
+    if (cacheKey && decalCache[cacheKey]) {
+      tex = decalCache[cacheKey];          /* 同样的字不必每次重画 —— 画中文很慢 */
+    } else {
+      var c = document.createElement('canvas');
+      /* 画布比例跟着平面走 —— 不然字会被拉长 */
+      c.width = 512;
+      c.height = Math.max(64, Math.round(512 * h / w));
+      var g2 = c.getContext('2d');
+      draw(g2, c.width, c.height);
+      tex = new T.CanvasTexture(c);
+      tex.userData.owned = true;
+      if (cacheKey) decalCache[cacheKey] = tex;
+    }
     if (mirror) {
       tex.wrapS = T.RepeatWrapping;
       tex.repeat.x = -1;
@@ -226,6 +239,7 @@
     var mm = new T.MeshBasicMaterial({
       map: tex, transparent: true, depthWrite: false, side: T.DoubleSide
     });
+    if (cacheKey) mm.userData.shared = true;   /* 缓存的材质不释放 */
     var mesh = new T.Mesh(new T.PlaneGeometry(w, h), mm);
     var grp = new T.Group();
     grp.position.set(x, y, z);
@@ -236,8 +250,8 @@
     return grp;
   }
   /* 平铺在地面上的一小块贴图。y 默认高于街面，免得被马路和人行道盖住 */
-  function floorDecal(draw, w, d, x, z, ry, y) {
-    return decal(draw, w, d, x, (y === undefined ? 0.12 : y), z, ry, true);
+  function floorDecal(draw, w, d, x, z, ry, y, cacheKey) {
+    return decal(draw, w, d, x, (y === undefined ? 0.12 : y), z, ry, true, null, false, cacheKey);
   }
 
   /* ================================================================
@@ -964,7 +978,14 @@
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
         var mats = Array.isArray(o.material) ? o.material : [o.material];
-        mats.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+        mats.forEach(function (m) {
+          if (!m) return;
+          /* 共享材质（M.*）不能释放 —— 释放了下个场景要重新编译着色器 */
+          if (m.userData && m.userData.shared) return;
+          /* 这一场景自己画的贴图要释放，不然会一直涨 */
+          if (m.map && m.map.userData && m.map.userData.owned) m.map.dispose();
+          if (m.dispose) m.dispose();
+        });
       }
     });
     while (scene.children.length) scene.remove(scene.children[0]);
@@ -1357,6 +1378,8 @@
       shoes: [aShoeL, aShoeR], head: aHead,
       hat: null, jewel: null
     };
+    /* 替身的材质也是常驻的，别在切场景时释放 */
+    [matTop, matBot, matShoe].forEach(function (mm) { mm.userData.shared = true; });
     /* 头顶的饥饿度条 —— 第三人称时能直接看见自己饿不饿 */
     hungerPips3D = [];
     var hungerBar = new T.Group();

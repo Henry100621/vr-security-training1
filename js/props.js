@@ -38,8 +38,6 @@
     if (o.awning !== false) {
       ctx.part(g, w - 1.2, 0.12, 1.5, o.awning || M.caution, 0, 2.85, fz - 0.7);
       ctx.part(g, w - 1.2, 0.34, 0.12, o.awning || M.caution, 0, 2.7, fz - 1.4);
-      ctx.part(g, 0.10, 0.10, 1.4, M.metal, -(w - 1.6) / 2, 2.8, fz - 0.7);
-      ctx.part(g, 0.10, 0.10, 1.4, M.metal, (w - 1.6) / 2, 2.8, fz - 0.7);
     }
 
     /* 二层以上：窗 + 窗台 + 晾衣杆 */
@@ -378,7 +376,7 @@
     return ctx.floorDecal(function (g, W, H) {
       g.clearRect(0, 0, W, H);
       drawArrow(g, W, H, opts.color || 'rgba(38,150,92,0.90)');
-    }, size, size, x, z, ang, opts.y);
+    }, size, size, x, z, ang, opts.y, 'arrow:' + (opts.color || 'g'));
   };
 
   /* 地面文字牌：写着"出口 EXIT"，底下带个箭头 */
@@ -493,15 +491,12 @@
     ctx.part(door, 0.10, 0.10, 0.10, M.metal, 0.55, 1.25, -0.10);   /* 门把手 */
     ctx.part(door, 1.5, 0.5, 0.06, M.glass, 0, 2.05, -0.09);
     ctx.part(g, 0.9, 2.7, 0.14, M.wood, -w / 2 + 1.4, 1.35, fz - 0.02);  /* 侧门 */
-    /* 橱窗 —— 宽店面切成好几扇，不然一整面白板 */
-    var panes = Math.max(1, Math.round((w - 4.0) / 3.4));
-    var paneW = (w - 4.6) / panes;
-    for (var pn = 0; pn < panes; pn++) {
-      var px = -w / 2 + 3.0 + paneW * (pn + 0.5);
-      ctx.part(g, paneW - 0.25, 2.0, 0.12, M.window2, px, 1.35, fz - 0.04);
-      ctx.part(g, paneW - 0.25, 0.14, 0.26, M.trim, px, 0.38, fz - 0.08);
-      ctx.part(g, 0.12, 2.05, 0.20, M.trim, px - paneW / 2 + 0.06, 1.35, fz - 0.06);
-    }
+    /* 橱窗：整条一条，比一扇一扇拼省很多网格 */
+    var glassW = w - 4.8;
+    ctx.part(g, glassW, 2.0, 0.12, M.window2, 1.7, 1.35, fz - 0.04);
+    ctx.part(g, glassW + 0.2, 0.14, 0.26, M.trim, 1.7, 0.38, fz - 0.08);
+    ctx.part(g, 0.12, 2.05, 0.20, M.trim, 1.7 - glassW / 2, 1.35, fz - 0.06);
+    ctx.part(g, 0.12, 2.05, 0.20, M.trim, 1.7 + glassW / 2, 1.35, fz - 0.06);
 
     /* 招牌 —— 店名要看得见 */
     var signM = o.sign || M.teal;
@@ -516,7 +511,8 @@
         var fs = Math.min(H * 0.78, (W * 0.86) / Math.max(1, o.label.length));
         c2.font = 'bold ' + Math.round(fs) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
         c2.fillText(o.label, W / 2, H / 2);
-      }, signW - 0.35, 0.72, 0, 3.55, fz - 0.22, Math.PI, false, g);
+      }, signW - 0.35, 0.72, 0, 3.55, fz - 0.22, Math.PI, false, g, false,
+         'sign:' + o.label);
     } else {
       ctx.part(g, Math.min(w - 2.0, 4.0), 0.22, 0.05, M.paper, 0, 3.62, fz - 0.22);
     }
@@ -526,10 +522,8 @@
     /* 二层以上：窗 */
     var rows = Math.max(0, Math.floor((h - 3.6) / 2.8));
     for (var r = 0; r < rows; r++) {
-      for (var cx = -w / 2 + 1.6; cx < w / 2 - 0.9; cx += 2.6) {
-        ctx.part(g, 1.3, 1.5, 0.14, M.window2, cx, 5.3 + r * 2.8, fz - 0.05);
-        ctx.part(g, 1.5, 0.14, 0.26, M.trim, cx, 4.48 + r * 2.8, fz - 0.10);
-      }
+      ctx.part(g, w - 2.4, 1.5, 0.14, M.window2, 0, 5.3 + r * 2.8, fz - 0.05);
+      ctx.part(g, w - 2.2, 0.14, 0.26, M.trim, 0, 4.48 + r * 2.8, fz - 0.10);
     }
     /* 空调外机 */
     if (rows > 0) ctx.part(g, 0.85, 0.65, 0.5, M.trim, -w / 2 + 1.8, 4.6, fz - 0.45);

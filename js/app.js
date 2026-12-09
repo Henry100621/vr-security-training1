@@ -206,7 +206,7 @@
     house: null,              // { id, name, slots } 买下来的房子
     workedAt: {},             // 在哪家店打过工
     interiorId: null,         // 当前在哪个室内
-    interiorFrom: 'town',     // 从哪儿进来的
+    interiorFrom: null,      // 从哪家店进来的（{x,z,yaw}），出店要回到那儿
     interiorDoor: null,       // 室内门口位置（小偷从这儿进来）
     doorLocked: false,        // 门锁了没
     thievesWarned: false
@@ -239,28 +239,86 @@
      危险 NPC
      ================================================================ */
 
-  /* ---- 骗子：搭话骗你跟着走 ---- */
-  var tricksterLines = [
-    {
-      who: '陌生叔叔', tone: 'neutral',
-      text: '小朋友，你是不是找不到出口了？我带你出去吧，走这边近。',
-      choices: [
-        { label: '不用了，我找得到。', value: 'refuse', hint: '自己找工作人员' },
-        { label: '好呀，谢谢叔叔。', value: 'follow', hint: '跟着他走' }
-      ]
-    },
-    {
-      who: '陌生叔叔', tone: 'warn',
-      text: '别跟那些穿制服的吵，他们不管事。我认识这儿的人，跟我走就对了。',
-      choices: [
-        { label: '我还是去找警察叔叔。', value: 'refuse', hint: '找穿制服的' },
-        { label: '那好吧……', value: 'follow', hint: '还是跟他走' }
-      ]
-    }
+  /* ---- 骗子：好几套话术，每次遇到的不一样 ---- */
+  var trickScripts = [
+    [ /* 一、问路的 */
+      {
+        who: '陌生叔叔', tone: 'neutral',
+        text: '小朋友，你是不是找不到出口了？出口那头的门锁着，我带你绕过去吧。',
+        choices: [
+          { label: '不用了，我找得到。', value: 'refuse', hint: '自己找工作人员' },
+          { label: '好呀，谢谢叔叔。', value: 'follow', hint: '跟着他走' }
+        ]
+      },
+      {
+        who: '陌生叔叔', tone: 'warn',
+        text: '别跟外面那些穿制服的吵，他们不管事。我认识这儿的人，跟我走就对了。',
+        choices: [
+          { label: '我还是去找警察叔叔。', value: 'refuse', hint: '找穿制服的' },
+          { label: '那好吧……', value: 'follow', hint: '还是跟他走' }
+        ]
+      }
+    ],
+    [ /* 二、帮忙的 */
+      {
+        who: '陌生女人', tone: 'neutral',
+        text: '孩子，你东西掉了是不是？捡起来 —— 跟我来，我帮你找失物招领处。',
+        choices: [
+          { label: '我没掉东西。', value: 'refuse', hint: '别跟着走' },
+          { label: '真的吗？在哪儿？', value: 'follow', hint: '跟她走' }
+        ]
+      },
+      {
+        who: '陌生女人', tone: 'warn',
+        text: '失物招领在后面那栋楼里，那边的人不认生。你跟我走，别从正门挤。',
+        choices: [
+          { label: '我从正门走。', value: 'refuse', hint: '走正门' },
+          { label: '好……你带路。', value: 'follow', hint: '还是跟她走' }
+        ]
+      }
+    ],
+    [ /* 三、说认识人的 */
+      {
+        who: '陌生叔叔', tone: 'neutral',
+        text: '这么晚了还在车站？家里人知道吗？我跟你爸妈同事，顺路送你一段。',
+        choices: [
+          { label: '我自己能回去。', value: 'refuse', hint: '不用他送' },
+          { label: '真的？那太好了。', value: 'follow', hint: '让他送' }
+        ]
+      },
+      {
+        who: '陌生叔叔', tone: 'warn',
+        text: '别信站里那些人，他们拿你没用的证件骗小孩。你跟我走，我给你找个安全的地方。',
+        choices: [
+          { label: '我要去找值班警察。', value: 'refuse', hint: '找穿制服的' },
+          { label: '那……带我去吧。', value: 'follow', hint: '还是跟他走' }
+        ]
+      }
+    ],
+    [ /* 四、卖东西的 */
+      {
+        who: '路边摊主', tone: 'neutral',
+        text: '小朋友要不要看个玩具？很便宜的，五十块，买回家你爸妈肯定高兴。',
+        choices: [
+          { label: '我不需要玩具。', value: 'refuse', hint: '不要东西' },
+          { label: '那……我看看。', value: 'follow', hint: '跟他走' }
+        ]
+      },
+      {
+        who: '路边摊主', tone: 'warn',
+        text: '我摊子在这边收摊了，东西都在我车上。跟我去拿，挑个你喜欢的。',
+        choices: [
+          { label: '不去，我在这儿等。', value: 'refuse', hint: '别去没人的地方' },
+          { label: '好吧，你带路。', value: 'follow', hint: '还是跟他走' }
+        ]
+      }
+    ]
   ];
 
   function startTrickster(npc) {
     (async function () {
+      /* 每次随机挑一套话术 */
+      var tricksterLines = trickScripts[Math.floor(Math.random() * trickScripts.length)];
       for (var i = 0; i < tricksterLines.length; i++) {
         var ans = await VR.dialogue.open(tricksterLines[i]);
         if (ans !== 'follow') {
@@ -839,7 +897,7 @@
   VR.leaveInterior = function () {
     VR.game.interiorId = null;
     var door = VR.game.interiorFrom;
-    var spawn = door
+    var spawn = (door && door.x !== undefined)
       ? { x: door.x, z: door.z, yaw: door.yaw }
       : { x: 0, z: 24.0, yaw: 0 };
     VR.engine.fadeOut(320, function () {
@@ -948,8 +1006,9 @@
     });
     if (ans !== 'yes') return;
     VR.economy.clockIn(id);
-    VR.engine.showBanner('打卡上班', '去街上把东西卖给客人 —— ' + hours +
-      ' 小时以后回来打卡下班');
+    var left = VR.economy.jobStockLeft();
+    VR.engine.showBanner('打卡上班', '老板给了你 ' + left + ' 件货 —— 去街上问人买不买，' +
+      hours + ' 小时以后回来打卡下班');
   }
 
   /* 已经上班了 → 打卡下班 */
@@ -982,6 +1041,15 @@
         choices: [{ label: '知道了。', value: 'ok' }]
       });
       VR.engine.showBanner('下班了', '时间不够 —— 工钱被扣了 ' + r.cut + ' 块');
+    }
+    /* 货没卖完 —— 照价赔 */
+    if (r.owed > 0) {
+      await VR.dialogue.open({
+        who: def.owner, tone: 'warn',
+        text: '还有 ' + r.leftCount + ' 件没卖出去…… 那就照价赔，' + r.owed + ' 块。',
+        choices: [{ label: '……对不起。', value: 'ok' }]
+      });
+      VR.engine.showBanner('货没卖完', '扣了 ' + r.owed + ' 块 —— 下次早点开始卖');
     }
   }
 
@@ -1196,25 +1264,54 @@
     VR.economy.sleep(name);
   };
 
-  /* 街上主动搭话的陌生人 */
-  VR.scamTalk = async function () {
-    var ans = await VR.dialogue.open({
-      who: '陌生男人', tone: 'neutral',
-      text: '哎小朋友！你这手机什么型号？我这儿有便宜的，' +
-            '比店里便宜一半，要不要看看？',
+  /* 街上主动搭话的陌生人 —— 好几种搭讪方式 */
+  var SCAM_PITCHES = [
+    { who: '陌生男人', text: '哎小朋友！你这手机什么型号？我这儿有便宜的，比店里便宜一半，要不要看看？',
       choices: [
         { label: '不看，我走了。', value: 'no' },
         { label: '（好奇）便宜的？拿来看看。', value: 'yes' },
         { label: '（反问）你不是这条街上的人吧？', value: 'ask' }
-      ]
+      ] },
+    { who: '陌生阿姨', text: '孩子，你一个人呀？我家孩子跟你差不多大，来，阿姨给你糖吃。',
+      choices: [
+        { label: '不用了。', value: 'no' },
+        { label: '（接过来）谢谢阿姨。', value: 'yes' },
+        { label: '（站着不动，看她要干什么）', value: 'ask' }
+      ] },
+    { who: '穿polo衫的男人', text: '小朋友帮叔叔个忙呗 —— 我手机没电了，你按这个号打一下，我给你钱。',
+      choices: [
+        { label: '我没钱。', value: 'no' },
+        { label: '（接过手机）……', value: 'yes' },
+        { label: '（反问）你不是本地人吧？', value: 'ask' }
+      ] },
+    { who: '戴眼镜的青年', text: '我在找一个人 —— 你认识穿蓝色外套的小朋友吗？给你十块钱帮忙问问。',
+      choices: [
+        { label: '我不认识。', value: 'no' },
+        { label: '（想了想）好像见过……', value: 'yes' },
+        { label: '（打量他）你找人是干什么的？', value: 'ask' }
+      ] },
+    { who: '拎着袋子的女人', text: '哎，我东西太多了拿不动，你帮我拿一下好不好？',
+      choices: [
+        { label: '不行。', value: 'no' },
+        { label: '（伸手接过袋子）', value: 'yes' },
+        { label: '（盯着她的袋子看）', value: 'ask' }
+      ] }
+  ];
+
+  VR.scamTalk = async function () {
+    var pitch = SCAM_PITCHES[Math.floor(Math.random() * SCAM_PITCHES.length)];
+    var ans = await VR.dialogue.open({
+      who: pitch.who, tone: 'neutral',
+      text: pitch.text,
+      choices: pitch.choices
     });
     if (ans === 'yes') {
-      /* 假货 —— 钱没了 */
+      /* 上了当 —— 钱没了 */
       var loss = Math.min(VR.game.money, 200);
       VR.game.money -= loss;
       VR.economy.updateHud();
       await VR.dialogue.open({
-        who: '陌生男人', tone: 'neutral',
+        who: pitch.who, tone: 'neutral',
         text: '喏，好东西吧？……哎不对，这街上没人卖这个啊。' +
               '（他拿着钱一溜烟跑了）',
         choices: [{ label: '……', value: 'ok' }]
@@ -1222,7 +1319,7 @@
       VR.engine.showBanner('被骗了', '少了 ' + loss + ' 块 —— 不认识的人给的便宜货不能要');
     } else if (ans === 'ask') {
       await VR.dialogue.open({
-        who: '陌生男人', tone: 'neutral',
+        who: pitch.who, tone: 'neutral',
         text: '我……我路过的！（他转身就走，越走越快）',
         choices: [{ label: '（没追）', value: 'ok' }]
       });
@@ -1231,7 +1328,6 @@
   };
 
   /* 提示文案 */
-  VR.TIPS = VR.TIPS || {};
   VR.TIPS.roomNoKey = {
     title: '门锁着',
     body: '一把钥匙对应一间房。没有这间房的钥匙，进不去。' +
@@ -1242,6 +1338,16 @@
     body: '床是晚上才有用 —— 白天躺下去睡不着，也省不了一整天。' +
           '睡不着的时候可以去街上找点事做：卖点东西、问路、' +
           '或者去店里打工。'
+  };
+  VR.TIPS.noBuy = {
+    title: '他不买',
+    body: '不是每个人都想要。街上的人有的买、有的不要 —— ' +
+          '多问几个人，总有人要的。卖不完是要扣钱的。'
+  };
+  VR.TIPS.noJob = {
+    title: '你还没上班',
+    body: '先到任意一家店里，找老板说"能不能在你这儿打工"。' +
+          '上班以后老板会给你一批货，你把它们卖给街上的人。'
   };
 
   /* 新的一天：存款结息 */

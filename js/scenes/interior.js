@@ -125,6 +125,24 @@
       g2.fillText('LIFT', W2 / 2, H2 * 0.70);
     }, 2.2, 2.2, 2.6, 12.0, Math.PI);
 
+    /* 出街的门 —— 没有这扇门，进公寓就出不来了 */
+    var exitG = ctx.group(4.32, 0, 10.5, -Math.PI / 2);
+    ctx.part(exitG, 1.6, 2.6, 0.16, M.wood, 0, 1.3, 0);
+    ctx.part(exitG, 1.8, 0.18, 0.26, M.trim, 0, 2.68, 0);
+    ctx.part(exitG, 0.14, 0.14, 0.10, M.metal, -0.58, 1.20, -0.10);
+    ctx.part(exitG, 1.1, 0.42, 0.10, M.signGreen, 0, 2.95, -0.10);
+    ctx.part(exitG, 0.75, 0.12, 0.03, M.paper, -0.05, 2.98, -0.16);
+    ctx.scene.add(exitG);
+    ctx.hotspot(3.7, 10.5, 0.6, 0.13);
+    ctx.interact('leaveHall', exitG, new T.Vector3(0, 1.30, -0.12), function () {
+      VR.leaveInterior();
+    });
+    VR.TIPS.leaveHall = {
+      title: '出口',
+      body: '这扇门通到街上。' +
+            '出门之前记一下自己从哪家店进来的 —— 免得找不着回去的路。'
+    };
+
     /* 这一层的房间：左右各一间 */
     var ids = Object.keys(VR.ROOMS).filter(function (rid) {
       var rm = VR.ROOMS[rid];
