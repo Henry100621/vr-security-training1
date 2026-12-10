@@ -3,7 +3,9 @@
   // 部署：node deploy.js   （先把站点文件拷进 dist/，再 wrangler deploy）
   // 预览：node deploy.js --dev
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vr-security-training",
+  // 注意：Worker 名字不能和账号的 workers.dev 子域名同名，
+  // 否则会变成 xxx.xxx.workers.dev（两层），通配符证书 *.workers.dev 盖不住，浏览器直接报 TLS 错
+  "name": "vr-safety-training",
   "compatibility_date": "2026-12-10",
   "assets": {
     "directory": "./dist",

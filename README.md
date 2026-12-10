@@ -475,6 +475,8 @@
 
 ## 部署到 Cloudflare
 
+**线上地址：<https://vr-safety-training.vr-security-training.workers.dev>**
+
 纯静态站点，扔到 Cloudflare Workers 的静态资源上就行。
 
 ```bash
@@ -497,6 +499,12 @@ node deploy.js --dev
 ```bash
 wrangler deploy --temporary --assets=./dist
 ```
+
+> ⚠️ Worker 名字**不能**和账号的 workers.dev 子域名重名。
+> 账号子域名是 `vr-security-training`，所以 Worker 叫 `vr-safety-training`，
+> 网址是 `vr-safety-training.vr-security-training.workers.dev`。
+> 如果 Worker 也叫 `vr-security-training`，就会变成两层子域名，
+> 通配符证书 `*.workers.dev` 只盖一层，浏览器直接报 TLS 错误。
 
 ## 本地预览
 
