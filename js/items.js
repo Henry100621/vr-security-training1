@@ -27,11 +27,15 @@
     lamp:   { name: '小台灯',     icon: '💡', value: 120,
               desc: '能调亮的小台灯，晚上看书用。' },
     bag:    { name: '帆布包',     icon: '🎒', value: 180,
-              desc: '结实的大帆布包，装得多。' },
+              wear: 'bag', shape: 'bag', color: 0x8a6a4a,
+              desc: '结实的大帆布包，装得多。背上身别人就看得见。' },
+    backpack: { name: '双肩包',   icon: '🎒', value: 320,
+              wear: 'bag', shape: 'backpack', color: 0x3f6b5a,
+              desc: '出门办事背的双肩包。' },
     lock:   { name: '结实的门锁', icon: '🔒', value: 260,
               desc: '一把好锁。晚上把门锁上，小偷就进不来。' },
-    torch:  { name: '手电筒',     icon: '🔦', value: 90,
-              desc: '光很亮，走夜路用。' },
+    torch:  { name: '手电筒',     icon: '🔦', value: 180, flashlight: true,
+              desc: '按「使用」打开。晚上街上很黑，有它就看得清路。' },
 
     /* 古玩 */
     coin:   { name: '古铜钱',     icon: '🪙', value: 260,
@@ -41,11 +45,13 @@
 
     /* 珠宝 */
     ring:   { name: '素银戒指',   icon: '💍', value: 900,
+              wear: 'jewel', shape: 'ring', color: 0xdcdcdc,
               desc: '一枚素银戒指。' },
     necklace: { name: '珍珠项链', icon: '📿', value: 5200,
               wear: 'jewel', shape: 'necklace', color: 0xf0e6d2,
               desc: '一串小珍珠，戴着很凉。' },
     gem:    { name: '翡翠吊坠',   icon: '💎', value: 12000,
+              wear: 'jewel', shape: 'gem', color: 0x2e9e6b,
               desc: '一块水头很好的翡翠 —— 最值钱的东西，也是最容易被盯上的。' },
 
     /* 工具 —— 按"使用"会挥一下 */
@@ -172,9 +178,10 @@
     cloth: {
       name: '服装店', kind: 'shop', owner: '老板娘',
       items: ['cap', 'beanie', 'tshirt', 'jacket', 'jeans', 'sweat',
-              'sneaker', 'boots', 'scarf', 'earring', 'necklace'],
+              'sneaker', 'boots', 'scarf', 'earring', 'necklace',
+              'bag', 'backpack'],
       wages: [55, 85], hire: true, shift: 7, sign: 0xb08fc0,
-      desc: '帽子、衣服、裤子、鞋、首饰 —— 买回去可以穿在身上。'
+      desc: '帽子、衣服、裤子、鞋、首饰、包 —— 买回去可以穿在身上。'
     },
     home: {
       name: '自己家', kind: 'house', owner: '',

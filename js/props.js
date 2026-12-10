@@ -396,9 +396,9 @@
       g.fillStyle = '#ffffff';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.font = 'bold 118px "Microsoft YaHei","PingFang SC",sans-serif';
+      g.font = 'bold ' + Math.round(H * 0.23) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
       g.fillText(label, W / 2, H * 0.50);
-      g.font = 'bold 62px Arial,sans-serif';
+      g.font = 'bold ' + Math.round(H * 0.12) + 'px Arial,sans-serif';
       g.fillText(sub, W / 2, H * 0.72);
       /* 箭头指向前方 */
       g.save();

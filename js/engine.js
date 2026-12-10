@@ -223,8 +223,9 @@
     } else {
       var c = document.createElement('canvas');
       /* 画布比例跟着平面走 —— 不然字会被拉长 */
-      c.width = 512;
-      c.height = Math.max(64, Math.round(512 * h / w));
+      /* 分辨率给足 1024 —— 牌子上的中文才清楚 */
+      c.width = 1024;
+      c.height = Math.max(96, Math.round(1024 * h / w));
       var g2 = c.getContext('2d');
       draw(g2, c.width, c.height);
       tex = new T.CanvasTexture(c);
@@ -483,6 +484,8 @@
      ================================================================ */
   function updateCamera() {
     var yaw = controls.yaw;
+    /* 天空穹顶跟着摄像机走 —— 不然走远了穹顶会被裁掉一块 */
+    if (skyDome) skyDome.position.copy(camera.position);
     if (mode === 'first') {
       camera.position.set(player.pos.x, player.pos.y + EYE_H, player.pos.z);
       controls.apply();
@@ -490,7 +493,9 @@
     } else {
       if (avatar) avatar.visible = true;
       avatar.position.set(player.pos.x, player.pos.y, player.pos.z);
-      avatar.rotation.y = yaw;
+      /* 模型正面朝 +Z，而玩家面朝 (-sin yaw, -cos yaw) —— 转半圈才对得上，
+         不然第三人称看到的是自己的脸，人是倒着走的 */
+      avatar.rotation.y = yaw + Math.PI;
       var focus = new T.Vector3(player.pos.x, player.pos.y + 1.30, player.pos.z);
       var back = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(3.6);
       var want = focus.clone().add(back);
@@ -505,7 +510,10 @@
         }
         if (hit) { want = focus.clone().add(dir.clone().multiplyScalar((i - 1) / steps)); break; }
       }
-      camera.position.copy(want);
+      /* 摄像机慢慢挪过去，而不是一下子跳 —— 贴着墙看别处时最难受的就是这个 */
+      if (!camSmooth) camSmooth = want.clone();
+      camSmooth.lerp(want, Math.min(1, frameDt * 9));
+      camera.position.copy(camSmooth);
       camera.lookAt(focus);
     }
   }
@@ -557,6 +565,29 @@
       self.pitch -= (e.movementY || 0) * self.sensitivity;
       if (self.pitch < self.minPitch) self.pitch = self.minPitch;
       if (self.pitch > self.maxPitch) self.pitch = self.maxPitch;
+      /* 手动看的时候，取消"慢慢转过去"的补间 */
+      self.targetYaw = null;
+    };
+    /* 慢慢转过去 —— 进店的时候不至于"啪"一下被掰过头 */
+    self.turnTo = function (yaw, pitch, seconds) {
+      self.targetYaw = yaw;
+      self.targetPitch = pitch || 0;
+      self.turnTime = seconds || 0.45;
+      self.turnT = 0;
+      self.turnFromYaw = self.yaw;
+      self.turnFromPitch = self.pitch;
+    };
+    self._stepTurn = function (dt) {
+      if (self.targetYaw === null || self.targetYaw === undefined) return;
+      self.turnT += dt;
+      var k = Math.min(1, self.turnT / self.turnTime);
+      /* 缓入缓出，转起来不生硬 */
+      k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      /* 走最短的那一边 */
+      var diff = ((self.targetYaw - self.turnFromYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      self.yaw = self.turnFromYaw + diff * k;
+      self.pitch = self.turnFromPitch + ((self.targetPitch || 0) - self.turnFromPitch) * k;
+      if (k >= 1) { self.targetYaw = null; self.turnFromYaw = self.yaw; }
     };
     self._onChange = function () {
       self.isLocked = (document.pointerLockElement === self.domElement);
@@ -787,46 +818,60 @@
       if (o.kind === 'returnHome') { updateReturnHome(o, dt); continue; }
       if (o.kind === 'animal') { updateAnimal(o, dt); continue; }
 
+      /* 你穿得越贵，旁边的人越可能多看你一眼（最多三成） */
+      if (o.kind === 'static' || o.kind === 'patrol') {
+        o.glanceT = (o.glanceT || 0) + dt;
+        if (o.glanceT > 4 + Math.random() * 4) {
+          o.glanceT = 0;
+          var wearVal = (VR.game && VR.game.outfitValue) || 0;
+          /* 穿戴总价越高越容易被注意到，最高三成 */
+          if (wearVal > 0 && Math.random() < Math.min(0.30, wearVal / 4000)) {
+            var gp = player.pos;
+            var gx = gp.x - g.position.x, gz = gp.z - g.position.z;
+            if (Math.hypot(gx, gz) < 7) o.glancing = 1.6;   /* 盯着看一小会儿 */
+          }
+        }
+      }
+
       if (o.path) {
         /* 巡逻：朝下一个路点走 */
         if (o.wait > 0) {
           o.wait -= dt;
           n.armL.rotation.x *= 0.85; n.armR.rotation.x *= 0.85;
           n.legL.rotation.x *= 0.85; n.legR.rotation.x *= 0.85;
-          n.kneeL.rotation.x *= 0.85; n.kneeR.rotation.x *= 0.85;
-          continue;
-        }
-        var tgt = o.path[o.idx];
-        var dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z;
-        var dist = Math.hypot(dx, dz);
-        if (dist < 0.28) {
-          o.idx += o.dir;
-          if (o.idx >= o.path.length) { o.idx = o.path.length - 2; o.dir = -1; }
-          if (o.idx < 0) { o.idx = 1; o.dir = 1; }
-          o.wait = 0.9 + Math.random() * 1.4;   /* 到点停一下，像在张望 */
-          continue;
-        }
-        var step = Math.min(o.speed * dt, dist);
-        var n1 = norm2(dx, dz);
-        npcMove(g, n1.x * step, n1.z * step, o.radius);
+        } else {
+          var tgt = o.path[o.idx];
+          var dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z;
+          var dist = Math.hypot(dx, dz);
+          if (dist < 0.28) {
+            o.idx += o.dir;
+            if (o.idx >= o.path.length) { o.idx = o.path.length - 2; o.dir = -1; }
+            if (o.idx < 0) { o.idx = 1; o.dir = 1; }
+            o.wait = 0.9 + Math.random() * 1.4;   /* 到点停一下，像在张望 */
+          } else {
+            var step = Math.min(o.speed * dt, dist);
+            var n1 = norm2(dx, dz);
+            npcMove(g, n1.x * step, n1.z * step, o.radius);
 
-        /* 朝向：平滑转向移动方向（模型正面朝 +Z） */
-        var want = Math.atan2(dx, dz);
-        var cur = g.rotation.y;
-        var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        g.rotation.y = cur + diff * Math.min(1, dt * 4);
+            /* 朝向：平滑转向移动方向（模型正面朝 +Z） */
+            var want = Math.atan2(dx, dz);
+            var cur = g.rotation.y;
+            var diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            g.rotation.y = cur + diff * Math.min(1, dt * 4);
 
-        /* 走路摆动 */
-        o.phase += dt * o.speed * 5.2;
-        var sw = Math.sin(o.phase) * 0.55;
-        n.legL.rotation.x = sw;
-        n.legR.rotation.x = -sw;
-        /* 走路时膝盖保持伸直，只有摆到前面时才略微弯 */
-        n.kneeL.rotation.x = Math.max(0, sw) * 0.35;
-        n.kneeR.rotation.x = Math.max(0, -sw) * 0.35;
-        n.armL.rotation.x = -sw * 0.72;
-        n.armR.rotation.x = sw * 0.72;
-        g.position.y = o.baseY + Math.abs(Math.sin(o.phase)) * 0.022;   /* 轻微起伏 */
+            /* 走路摆动 */
+            o.phase += dt * o.speed * 5.2;
+            var sw = Math.sin(o.phase) * 0.55;
+            n.legL.rotation.x = sw;
+            n.legR.rotation.x = -sw;
+            /* 走路时膝盖保持伸直，只有摆到前面时才略微弯 */
+            n.kneeL.rotation.x = Math.max(0, sw) * 0.35;
+            n.kneeR.rotation.x = Math.max(0, -sw) * 0.35;
+            n.armL.rotation.x = -sw * 0.72;
+            n.armR.rotation.x = sw * 0.72;
+            g.position.y = o.baseY + Math.abs(Math.sin(o.phase)) * 0.022;   /* 轻微起伏 */
+          }
+        }
       } else {
         /* 站桩：呼吸 + 偶尔转头 */
         o.phase += dt;
@@ -838,6 +883,25 @@
         n.head.rotation.y = look;
         n.armL.rotation.x = Math.sin(o.phase * 1.2) * 0.04;
         n.armR.rotation.x = -Math.sin(o.phase * 1.2) * 0.04;
+      }
+
+      /* ---- 转头看你 —— 只是一眼，不是一直盯着 ---- */
+      if (o.glancing > 0) {
+        o.glancing -= dt;
+        var gp2 = player.pos;
+        var hx = gp2.x - g.position.x, hz = gp2.z - g.position.z;
+        var bodyYaw = g.rotation.y;
+        /* 头先转过来（脖子最多转 66 度） */
+        var wantHead = Math.atan2(hx, hz) - bodyYaw;
+        var dHead = ((wantHead + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        dHead = Math.max(-1.15, Math.min(1.15, dHead));
+        n.head.rotation.y += (dHead - n.head.rotation.y) * Math.min(1, dt * 4.5);
+        /* 站着不动的干脆把身子也转过来一点 */
+        if (o.kind === 'static' && !o.path) {
+          var wantBody = Math.atan2(hx, hz);
+          var dBody = ((wantBody - bodyYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          g.rotation.y = bodyYaw + dBody * Math.min(1, dt * 1.8);
+        }
       }
     }
   }
@@ -1035,6 +1099,8 @@
           if (!m) return;
           /* 共享材质（M.*）不能释放 —— 释放了下个场景要重新编译着色器 */
           if (m.userData && m.userData.shared) return;
+          /* 玩家替身上的挂件要留着（换装时会重新造） */
+          if (m.userData && m.userData.keep) return;
           /* 这一场景自己画的贴图要释放，不然会一直涨 */
           if (m.map && m.map.userData && m.map.userData.owned) m.map.dispose();
           if (m.dispose) m.dispose();
@@ -1042,6 +1108,8 @@
       }
     });
     while (scene.children.length) scene.remove(scene.children[0]);
+    /* 手电筒是跟着玩家的 —— 切场景别把它弄丢了 */
+    if (flashlight) { scene.add(flashlight); scene.add(flashlight.target); }
     blockers.length = 0;
     occluders.length = 0;
     npcs.length = 0;
@@ -1087,10 +1155,12 @@
       var sp = opts.spawn || def.spawn || { x: 0, z: 6, yaw: 0 };
       player.pos.set(sp.x, 0, sp.z);
       player.vy = 0;
-      controls.yaw = sp.yaw || 0;
-      controls.pitch = 0;
+      /* 别"啪"一下把玩家掰过去 —— 用一小段补间慢慢转 */
+      if (typeof controls.turnTo === 'function') controls.turnTo(sp.yaw || 0, 0, 0.5);
+      else { controls.yaw = sp.yaw || 0; controls.pitch = 0; }
       /* 出生点要是正好落在墙里/家具里，先把人挪出来 */
       unstick();
+      camSmooth = null;
       if (avatar) { avatar.position.set(sp.x, 0, sp.z); scene.add(avatar); }
       /* 切场景以后把装扮重新套一遍 */
       if (VR.inventory && VR.inventory.applyOutfit) VR.inventory.applyOutfit();
@@ -1110,6 +1180,34 @@
   /* 灯光预设：室内 / 户外黄昏 / 仓库 */
   /* 灯光参数 —— 昼夜变化时按这个在白天/夜晚之间插值 */
   var lightRefs = null;
+  var camSmooth = null;          /* 第三人称摄像机的平滑位置 */
+  var frameDt = 0.016;           /* 最近一帧的间隔（updateCamera 也要用） */
+  var skyDome = null;
+  var flashlight = null;
+  /* 画一张天空的渐变贴图：上面深、下面浅，地平线附近最亮 */
+  function makeSkyTexture(top, mid, bottom) {
+    var c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    var g2 = c.getContext('2d');
+    var grd = g2.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, top);
+    grd.addColorStop(0.46, mid);
+    grd.addColorStop(0.74, bottom);
+    grd.addColorStop(1, bottom);
+    g2.fillStyle = grd;
+    g2.fillRect(0, 0, 256, 256);
+    /* 地平线附近的一团亮光 —— 太阳的方向 */
+    var sun = g2.createRadialGradient(190, 178, 4, 190, 178, 120);
+    sun.addColorStop(0, 'rgba(255,250,225,0.85)');
+    sun.addColorStop(0.35, 'rgba(255,246,214,0.28)');
+    sun.addColorStop(1, 'rgba(255,246,214,0)');
+    g2.fillStyle = sun;
+    g2.fillRect(0, 0, 256, 256);
+    var t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    return t;
+  }
+
   function applyLook(look) {
     look = look || {};
     var bg = new T.Color(look.bg != null ? look.bg : 0xeef0f1);
@@ -1122,6 +1220,26 @@
     var fill = new T.DirectionalLight(0xffffff, look.fill != null ? look.fill : 0.12);
     fill.position.set(-10, 8, -8);
     scene.add(amb); scene.add(hemi); scene.add(key); scene.add(fill);
+
+    /* 天空穹顶 —— 让远处的背景有层次，看得清方向 */
+    if (skyDome) {
+      if (skyDome.parent) skyDome.parent.remove(skyDome);
+      if (skyDome.material) {
+        if (skyDome.material.map) skyDome.material.map.dispose();
+        skyDome.material.dispose();
+      }
+      skyDome = null;
+    }
+    if (look.sky) {
+      var skyTex = makeSkyTexture(look.sky[0], look.sky[1], look.sky[2]);
+      var sky = new T.Mesh(
+        new T.SphereGeometry(170, 28, 18),
+        new T.MeshBasicMaterial({ map: skyTex, side: T.BackSide, fog: false, depthWrite: false })
+      );
+      sky.renderOrder = -1;
+      scene.add(sky);
+      skyDome = sky;
+    }
     lightRefs = {
       amb: amb, hemi: hemi, key: key, fill: fill,
       dayBg: bg,
@@ -1147,6 +1265,10 @@
     /* 夜里给一点冷月光，别什么都看不见 */
     lightRefs.hemi.color.setHex(t > 0.5 ? 0x6a7c96 : 0xffffff);
     lightRefs.hemi.groundColor.setHex(t > 0.5 ? 0x2a3340 : 0xdadad4);
+    /* 天空也跟着暗下去 */
+    if (skyDome && skyDome.material) {
+      skyDome.material.color.setRGB(1 - t * 0.88, 1 - t * 0.84, 1 - t * 0.72);
+    }
   }
 
   /* ---------- 淡入淡出 ---------- */
@@ -1229,7 +1351,12 @@
 
   function clearAccessory(key) {
     if (!avatarParts || !avatarParts[key]) return;
-    if (avatarParts[key].parent) avatarParts[key].parent.remove(avatarParts[key]);
+    var old = avatarParts[key];
+    if (old.parent) old.parent.remove(old);
+    /* 挂件是每次换装现造的，材质得自己扔掉，不然换十次衣服就漏十个材质 */
+    old.traverse(function (o) {
+      if (o.isMesh && o.material) o.material.dispose();
+    });
     avatarParts[key] = null;
   }
 
@@ -1237,6 +1364,8 @@
   function makeAccessory(shape, color) {
     var g = new T.Group();
     var m = new T.MeshLambertMaterial({ color: color });
+    /* 替身上的挂件 —— 切场景时别被 disposeScene 释放掉 */
+    m.userData.keep = true;
     if (shape === 'cap') {
       var dome = new T.Mesh(new T.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
       dome.position.y = 2.02; g.add(dome);
@@ -1268,6 +1397,32 @@
     } else if (shape === 'scarf') {
       var sc = new T.Mesh(new T.TorusGeometry(0.16, 0.055, 8, 16), m);
       sc.rotation.x = Math.PI / 2; sc.position.y = 1.44; g.add(sc);
+    } else if (shape === 'ring') {
+      var rg = new T.Mesh(new T.TorusGeometry(0.05, 0.016, 8, 14), m);
+      rg.rotation.x = Math.PI / 2; rg.position.set(0.40, 1.00, 0.06); g.add(rg);
+    } else if (shape === 'gem') {
+      var gm = new T.Mesh(new T.OctahedronGeometry(0.075), m);
+      gm.position.set(0, 1.40, 0.31); g.add(gm);
+      var gmCh = new T.Mesh(new T.TorusGeometry(0.30, 0.016, 8, 20), m);
+      gmCh.rotation.x = Math.PI / 2; gmCh.position.y = 1.50; g.add(gmCh);
+    } else if (shape === 'bag' || shape === 'backpack') {
+      /* 背在身后的包 —— 第三人称一眼就能看见 */
+      var bw = (shape === 'backpack') ? 0.40 : 0.34;
+      var bh = (shape === 'backpack') ? 0.46 : 0.34;
+      var bd = (shape === 'backpack') ? 0.22 : 0.16;
+      var by = (shape === 'backpack') ? 1.14 : 1.18;
+      var bz = -0.40;
+      var body = new T.Mesh(new T.BoxGeometry(bw, bh, bd), m);
+      body.position.set(0, by, bz); g.add(body);
+      var flap = new T.Mesh(new T.BoxGeometry(bw * 0.88, 0.09, bd * 1.08), m);
+      flap.position.set(0, by + bh / 2, bz); g.add(flap);
+      /* 背带：从包顶斜搭到肩膀前面 */
+      [-0.15, 0.15].forEach(function (sx) {
+        var strap = new T.Mesh(new T.BoxGeometry(0.055, 0.42, 0.05), m);
+        strap.position.set(sx, by + bh / 2 - 0.06, bz + 0.16);
+        strap.rotation.x = -0.30;
+        g.add(strap);
+      });
     }
     return g;
   }
@@ -1306,6 +1461,45 @@
       avatarParts.jewel = makeAccessory(jwS.shape, jwS.color || 0xd8a13c);
       avatar.add(avatarParts.jewel);
     }
+    clearAccessory('bag');
+    var bagS = spec(outfit.bag);
+    if (bagS && bagS.shape) {
+      avatarParts.bag = makeAccessory(bagS.shape, bagS.color || 0x8a6a4a);
+      avatar.add(avatarParts.bag);
+    }
+  }
+
+  /* ---------- 手电筒 ---------- */
+  function toggleFlashlight(on) {
+    if (flashlight) {
+      if (flashlight.parent) flashlight.parent.remove(flashlight);
+      if (flashlight.target && flashlight.target.parent) flashlight.target.parent.remove(flashlight.target);
+      flashlight = null;
+      return false;
+    }
+    /* 灯挂在场景里（摄像机本身不在场景树上，挂在它身上不会亮），
+       每帧再把位置和朝向对到摄像机上 */
+    var light = new T.SpotLight(0xfff2d8, 3.4, 55, 0.46, 0.5, 0.75);
+    light.position.set(0, 1.6, 0);
+    scene.add(light);
+    scene.add(light.target);
+    light.target.position.set(0, 1.4, -12);
+    flashlight = light;
+    return true;
+  }
+  function isFlashlightOn() { return !!flashlight; }
+
+  /* 每帧把手电筒对准视线 */
+  var torchDir = null;
+  function updateFlashlight() {
+    if (!flashlight) return;
+    if (!torchDir) torchDir = new T.Vector3();
+    camera.getWorldDirection(torchDir);
+    flashlight.position.copy(camera.position);
+    flashlight.position.y -= 0.10;
+    flashlight.target.position.copy(camera.position).addScaledVector(torchDir, 14);
+    flashlight.target.position.y -= 0.55;
+    flashlight.target.updateMatrixWorld();
   }
 
   /* ---------- 挥工具的动画 ---------- */
@@ -1430,7 +1624,7 @@
     avatarParts = {
       top: [aBody, aArmL, aArmR], bottom: [aLegL, aLegR],
       shoes: [aShoeL, aShoeR], head: aHead,
-      hat: null, jewel: null
+      hat: null, jewel: null, bag: null
     };
     /* 替身的材质也是常驻的，别在切场景时释放 */
     [matTop, matBot, matShoe].forEach(function (mm) { mm.userData.shared = true; });
@@ -1497,12 +1691,15 @@
       requestAnimationFrame(animate);
       var dt = Math.min((now - last) / 1000, 0.1);
       last = now;
+      frameDt = dt;
 
       updatePlayer(dt);
       updateNpcs(dt, now);
       if (onFrame) onFrame(dt, now);
       if (onUpdate) onUpdate(dt, now);
+      if (controls._stepTurn) controls._stepTurn(dt);
       updateCamera();
+      updateFlashlight();
 
       /* 当前可交互目标 */
       currentTarget = findTarget();
@@ -1638,6 +1835,8 @@
     setMode: setMode,
     setDaylight: setDaylight,
     showSwing: showSwing,
+    toggleFlashlight: toggleFlashlight,
+    isFlashlightOn: isFlashlightOn,
     setOutfit: setOutfit,
     swingHit: swingHit,
     registerBreakable: registerBreakable,

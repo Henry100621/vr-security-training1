@@ -15,8 +15,8 @@
     title: '室内',
     subtitle: '',
     spawn: { x: 0, z: 5.2, yaw: 0 },
-    look: { bg: 0xdedbd2, fog: 0xdedbd2, fogNear: 22, fogFar: 46,
-            amb: 0.42, hemi: 0.20, key: 0.34, fill: 0.10,
+    look: { bg: 0xdedbd2, fog: 0xdedbd2, fogNear: 26, fogFar: 52,
+            amb: 0.46, hemi: 0.22, key: 0.38, fill: 0.12,
             nightBg: 0x1a1d22, nightFog: 0x1a1d22 },
 
     build: function (ctx) {

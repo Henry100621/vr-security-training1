@@ -14,15 +14,16 @@
   var storeCap = 0;
   var hand = null;       // 拿在手上的物品
   var selected = -1;     // 当前打开的格子
-  /* 装扮：头饰 / 衣服 / 裤子 / 鞋 / 首饰 */
+  /* 装扮：头饰 / 衣服 / 裤子 / 鞋 / 首饰 / 包 */
   var WEAR_SLOTS = [
     { key: 'head',   name: '头饰' },
     { key: 'top',    name: '衣服' },
     { key: 'bottom', name: '裤子' },
     { key: 'shoes',  name: '鞋' },
-    { key: 'jewel',  name: '首饰' }
+    { key: 'jewel',  name: '首饰' },
+    { key: 'bag',    name: '包' }
   ];
-  var outfit = { head: null, top: null, bottom: null, shoes: null, jewel: null };
+  var outfit = { head: null, top: null, bottom: null, shoes: null, jewel: null, bag: null };
   var outfitSel = 'head';
   var outfitPanel, outfitSlotsEl, outfitListEl, outfitClose;
   var barEl, popEl, popTitle, popBody, phoneEl, phoneCall;
@@ -32,7 +33,7 @@
     var d = VR.ITEMS[id];
     if (!d) return null;
     return { id: id, name: d.name, icon: d.icon, value: d.value, desc: d.desc,
-             food: d.food, tool: d.tool };
+             food: d.food, tool: d.tool, flashlight: d.flashlight, wear: d.wear };
   }
 
   /* ---------- 初始化 ---------- */
@@ -120,8 +121,16 @@
         html += '<button type="button" data-act="put">放回这一格</button>';
       } else if (!hand) {
         html += '<button type="button" data-act="take">取出</button>';
-        if (it.id === 'phone' || it.tool) html += '<button type="button" data-act="use">使用</button>';
+        if (it.id === 'phone' || it.tool || it.flashlight) {
+          html += '<button type="button" data-act="use">使用</button>';
+        }
         else if (it.food) html += '<button type="button" data-act="eat">吃掉</button>';
+        /* 穿戴品：穿上就戴在身上，别的 NPC 看得见 */
+        if (it.wear) {
+          var worn = outfit[it.wear] === it.id;
+          html += '<button type="button" data-act="wear">' +
+                  (worn ? '脱下' : '穿上') + '</button>';
+        }
         if (storeCap > 0) html += '<button type="button" data-act="store">放进箱子</button>';
       } else {
         html += '<button type="button" data-act="swap">和手持的交换</button>';
@@ -147,6 +156,16 @@
           VR.eat && VR.eat(slots[i]);
           return;
         }
+        else if (act === 'wear') {
+          var one = slots[i];
+          var wkey = one.wear;
+          if (wkey) {
+            if (outfit[wkey] === one.id) equip(wkey, null);
+            else equip(wkey, one.id);
+          }
+          openSlot(i);
+          return;
+        }
         else if (act === 'store') {
           var moved = putInStore(slots[i]);
           if (moved) slots[i] = null;
@@ -169,6 +188,14 @@
   function useItem(it) {
     if (!it) return;
     if (it.id === 'phone') { openPhone(); return; }
+    /* 手电筒：打开 / 关掉 */
+    if (it.flashlight) {
+      var on = VR.engine && VR.engine.toggleFlashlight ? VR.engine.toggleFlashlight() : false;
+      VR.engine.showBanner(on ? '手电筒打开了' : '手电筒关上了',
+        on ? '晚上走在街上就有光了' : '省点电');
+      VR.economy && VR.economy.updateHud && VR.economy.updateHud();
+      return;
+    }
     /* 工具：挥一下 */
     if (it.tool && VR.economy) { VR.economy.swingTool(it); return; }
   }
@@ -300,6 +327,11 @@
   /* 穿上 / 脱下 */
   function equip(slotKey, itemId) {
     if (!slotKey) return;
+    /* 传物品 id 的话，自己找部位 */
+    if (!itemId && slotKey && VR.ITEMS[slotKey]) {
+      itemId = slotKey;
+      slotKey = VR.ITEMS[slotKey].wear;
+    }
     /* 同一件只能穿一个地方 —— 先脱掉原来那件 */
     for (var i = 0; i < WEAR_SLOTS.length; i++) {
       var sl = WEAR_SLOTS[i];
@@ -313,6 +345,12 @@
   }
 
   function applyOutfit() {
+    var total = 0;
+    for (var i = 0; i < WEAR_SLOTS.length; i++) {
+      var id = outfit[WEAR_SLOTS[i].key];
+      if (id && VR.ITEMS[id]) total += VR.ITEMS[id].value || 0;
+    }
+    VR.game.outfitValue = total;
     if (VR.engine && VR.engine.setOutfit) VR.engine.setOutfit(outfit);
   }
 

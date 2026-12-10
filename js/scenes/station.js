@@ -11,8 +11,9 @@
     title: '火车站大厅',
     subtitle: '先看清出口、报警按钮和穿制服的人在哪里',
     spawn: { x: 0, z: 8.4, yaw: 0 },
-    look: { bg: 0xeef0f1, fog: 0xeef0f1, fogNear: 30, fogFar: 72,
-            amb: 0.70, hemi: 0.26, key: 0.20, fill: 0.12 },
+    look: { bg: 0xe9ecef, fog: 0xe9ecef, fogNear: 34, fogFar: 84,
+            amb: 0.74, hemi: 0.28, key: 0.26, fill: 0.14,
+            sky: ['#b8c8d4', '#dbe6ec', '#eef2f4'] },
 
     build: function (ctx) {
       var T = ctx.T;
@@ -93,20 +94,21 @@
       g.fillStyle = '#ffffff';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.font = 'bold 150px "Microsoft YaHei","PingFang SC",sans-serif';
-      g.fillText('出站口', W * 0.38, H * 0.40);
-      g.font = 'bold 64px Arial,sans-serif';
-      g.fillText('EXIT', W * 0.38, H * 0.72);
+      /* 字号跟着画布高度走 —— 写死像素会被裁成乱码 */
+      g.font = 'bold ' + Math.round(H * 0.42) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+      g.fillText('出站口', W * 0.38, H * 0.38);
+      g.font = 'bold ' + Math.round(H * 0.20) + 'px Arial,sans-serif';
+      g.fillText('EXIT', W * 0.38, H * 0.66);
       /* 往下指的箭头 */
       g.beginPath();
       g.fillStyle = '#ffffff';
-      g.moveTo(W * 0.80, H * 0.14);
-      g.lineTo(W * 0.93, H * 0.44);
-      g.lineTo(W * 0.845, H * 0.44);
-      g.lineTo(W * 0.845, H * 0.86);
-      g.lineTo(W * 0.755, H * 0.86);
-      g.lineTo(W * 0.755, H * 0.44);
-      g.lineTo(W * 0.67, H * 0.44);
+      g.moveTo(W * 0.80, H * 0.88);
+      g.lineTo(W * 0.93, H * 0.58);
+      g.lineTo(W * 0.845, H * 0.58);
+      g.lineTo(W * 0.845, H * 0.12);
+      g.lineTo(W * 0.755, H * 0.12);
+      g.lineTo(W * 0.755, H * 0.58);
+      g.lineTo(W * 0.67, H * 0.58);
       g.closePath();
       g.fill();
     }, 4.20, 0.92, -4.40, 4.05, -12.62, 0, false);

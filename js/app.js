@@ -209,7 +209,8 @@
     interiorFrom: null,      // 从哪家店进来的（{x,z,yaw}），出店要回到那儿
     interiorDoor: null,       // 室内门口位置（小偷从这儿进来）
     doorLocked: false,        // 门锁了没
-    thievesWarned: false
+    thievesWarned: false,
+    outfitValue: 0               /* 身上穿戴的总价值 —— 越贵越招人看 */
   };
 
   /* ================================================================

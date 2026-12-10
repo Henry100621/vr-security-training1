@@ -34,9 +34,11 @@
     title: '小镇街区',
     subtitle: '整条街都在这儿 —— 店、摊子、人，还有你住的地方',
     spawn: { x: 0, z: 24.0, yaw: 0 },
-    look: { bg: 0xd6e4ec, fog: 0xd6e4ec, fogNear: 34, fogFar: 120,
-            amb: 0.84, hemi: 0.30, key: 0.34, fill: 0.16,
-            nightBg: 0x121a26, nightFog: 0x151f2c },
+    look: { bg: 0xcfe3f0, fog: 0xd8e9f4, fogNear: 48, fogFar: 165,
+            amb: 0.80, hemi: 0.34, key: 0.42, fill: 0.18,
+            sky: ['#5f9fd0', '#a9cfe9', '#e6f1f7'],
+            nightBg: 0x121a26, nightFog: 0x151f2c,
+            nightSky: ['#070d18', '#0e1826', '#1b2735'] },
 
     build: function (ctx) {
       var T = ctx.T;
@@ -106,20 +108,21 @@
         g2.fillStyle = '#ffffff';
         g2.textAlign = 'center';
         g2.textBaseline = 'middle';
-        g2.font = 'bold 140px "Microsoft YaHei","PingFang SC",sans-serif';
-        g2.fillText('进站口', W * 0.34, H * 0.38);
-        g2.font = 'bold 66px Arial,sans-serif';
-        g2.fillText('TO STATION', W * 0.34, H * 0.70);
+        /* 字号要跟着画布高度走 —— 写死像素会被裁成乱码 */
+        g2.font = 'bold ' + Math.round(H * 0.42) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+        g2.fillText('进站口', W * 0.34, H * 0.36);
+        g2.font = 'bold ' + Math.round(H * 0.20) + 'px Arial,sans-serif';
+        g2.fillText('TO STATION', W * 0.34, H * 0.66);
         /* 往上的箭头（指北 = 回到火车站） */
         g2.beginPath();
         g2.fillStyle = '#ffffff';
-        g2.moveTo(W * 0.80, H * 0.86);
-        g2.lineTo(W * 0.93, H * 0.56);
-        g2.lineTo(W * 0.845, H * 0.56);
-        g2.lineTo(W * 0.845, H * 0.14);
-        g2.lineTo(W * 0.755, H * 0.14);
-        g2.lineTo(W * 0.755, H * 0.56);
-        g2.lineTo(W * 0.67, H * 0.56);
+        g2.moveTo(W * 0.80, H * 0.12);
+        g2.lineTo(W * 0.93, H * 0.42);
+        g2.lineTo(W * 0.845, H * 0.42);
+        g2.lineTo(W * 0.845, H * 0.88);
+        g2.lineTo(W * 0.755, H * 0.88);
+        g2.lineTo(W * 0.755, H * 0.42);
+        g2.lineTo(W * 0.67, H * 0.42);
         g2.closePath();
         g2.fill();
       }, 4.9, 0.95, 0, 4.05, 27.56, Math.PI, false);

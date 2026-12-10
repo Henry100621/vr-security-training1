@@ -56,8 +56,9 @@
     title: '列车车厢',
     subtitle: '记住这趟车到哪个站 —— 不要跟陌生人走',
     spawn: { x: 0, z: 8.5, yaw: Math.PI },
-    look: { bg: 0xc4d4dd, fog: 0xc4d4dd, fogNear: 22, fogFar: 62,
-            amb: 0.80, hemi: 0.28, key: 0.30, fill: 0.18 },
+    look: { bg: 0xcfe3f0, fog: 0xd4e6f2, fogNear: 30, fogFar: 120,
+            amb: 0.80, hemi: 0.32, key: 0.40, fill: 0.18,
+            sky: ['#5f9fd0', '#a9cfe9', '#e6f1f7'] },
 
     build: function (ctx) {
       var T = ctx.T;
