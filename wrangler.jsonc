@@ -1,0 +1,15 @@
+{
+  // Cloudflare Workers —— 纯静态站点
+  // 部署：node deploy.js   （先把站点文件拷进 dist/，再 wrangler deploy）
+  // 预览：node deploy.js --dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vr-security-training",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

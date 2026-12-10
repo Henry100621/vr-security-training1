@@ -1,0 +1,10 @@
+# 不上传到 Cloudflare 的东西
+.git
+.wrangler
+node_modules
+.claude
+*.md
+_*.js
+_*.png
+wrangler.jsonc
+.assetsignore

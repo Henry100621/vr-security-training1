@@ -1,0 +1,11 @@
+{
+  "name": "vr-security-training",
+  "version": "1.0.0",
+  "private": true,
+  "description": "面向青少年的安保 VR 实训交互系统 —— 3D 原型（零构建，双击 index.html 即可运行）",
+  "scripts": {
+    "deploy": "node deploy.js",
+    "deploy:dry-run": "node deploy.js --dry-run",
+    "preview": "node deploy.js --dev"
+  }
+}

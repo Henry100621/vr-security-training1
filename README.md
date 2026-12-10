@@ -473,6 +473,31 @@
 
 同理，脚本放在 `</body>` 之前按顺序加载，DOM 就绪后立即执行，不需要 `defer`。
 
+## 部署到 Cloudflare
+
+纯静态站点，扔到 Cloudflare Workers 的静态资源上就行。
+
+```bash
+# 登录（浏览器里授权一次）
+wrangler login        # 或者 cf auth login
+
+# 部署：先把站点文件拷进 dist/，再上传
+node deploy.js        # 等价于 npm run deploy
+
+# 本地预览
+node deploy.js --dev
+```
+
+配置文件是 `wrangler.jsonc`（站点名字、compatibility_date），`deploy.js` 负责把
+`index.html`、`css/`、`js/` 拷进 `dist/` 再调 `wrangler deploy` —— 这样仓库里
+不会混进 git 历史和临时文件。
+
+**临时预览**（不用登录，几分钟后失效）：
+
+```bash
+wrangler deploy --temporary --assets=./dist
+```
+
 ## 本地预览
 
 直接双击 `index.html` 即可。若想用本地服务器：
@@ -499,5 +524,9 @@ js/scenes/town.js        小镇街区
 js/scenes/interior.js    室内（店铺 / 银行 / 旅店 / 公寓 / 公司 / 自己的家）
 js/scenes/warehouse.js   废弃仓库
 js/scenes/train.js       火车车厢
+wrangler.jsonc           Cloudflare Workers 配置
+deploy.js                部署脚本（拷进 dist/ 再 wrangler deploy）
+package.json             npm run deploy / preview
+.assetsignore            不上传到 Cloudflare 的文件
 .gitignore
 ```
