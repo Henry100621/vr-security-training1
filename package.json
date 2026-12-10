@@ -6,6 +6,7 @@
   "scripts": {
     "deploy": "node deploy.js",
     "deploy:dry-run": "node deploy.js --dry-run",
-    "preview": "node deploy.js --dev"
+    "preview": "node deploy.js --dev",
+    "mcp:sync": "node sync-mcp-token.js"
   }
 }

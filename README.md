@@ -506,6 +506,25 @@ wrangler deploy --temporary --assets=./dist
 > 如果 Worker 也叫 `vr-security-training`，就会变成两层子域名，
 > 通配符证书 `*.workers.dev` 只盖一层，浏览器直接报 TLS 错误。
 
+## Cloudflare 工具链
+
+| 东西 | 状态 |
+|---|---|
+| Claude Code 插件 `cloudflare@cloudflare` | 已装（21 个 skills：wrangler、cf-cli、workers-development、durable-objects…） |
+| MCP server `https://mcp.cloudflare.com/mcp` | 已注册（在项目作用域） |
+| `cf` CLI / `wrangler` | 已全局安装并登录 |
+
+`~/.claude/CLAUDE.md` 里加了一条规矩：**和 Cloudflare 打交道优先用 `cf` CLI**，
+除非项目里有 Wrangler 配置（这个项目有 `wrangler.jsonc`，所以部署用 `wrangler`）。
+
+MCP server 的令牌来自 `cf` CLI，大约一小时过期。掉线了跑：
+
+```bash
+npm run mcp:sync        # 把新令牌写回 MCP 配置，然后重启 Claude Code
+```
+
+或者在 Claude Code 里敲 `/mcp` 走 OAuth —— 那种方式 Claude Code 会自己续期，更省事。
+
 ## 本地预览
 
 直接双击 `index.html` 即可。若想用本地服务器：

@@ -13,7 +13,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = __dirname;
 const DIST = path.join(ROOT, 'dist');
-const COPY = ['index.html', 'css', 'js'];
+const COPY = ['index.html', 'css', 'js', '404.html', '_headers'];
 
 /* ---- 1. 清空 dist ---- */
 if (fs.existsSync(DIST)) fs.rmSync(DIST, { recursive: true, force: true });
@@ -46,5 +46,8 @@ const res = spawnSync(wrangler, args, { cwd: ROOT, stdio: 'inherit', shell: isWi
 if (res.error) {
   console.error('\n找不到 wrangler。装一下：npm install -g wrangler');
   process.exit(1);
+}
+if (res.status === 0 && !process.argv.includes('--dry-run')) {
+  console.log('\n线上地址： https://vr-safety-training.vr-security-training.workers.dev');
 }
 process.exit(res.status === null ? 1 : res.status);
