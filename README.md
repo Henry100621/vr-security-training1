@@ -517,13 +517,38 @@ wrangler deploy --temporary --assets=./dist
 `~/.claude/CLAUDE.md` 里加了一条规矩：**和 Cloudflare 打交道优先用 `cf` CLI**，
 除非项目里有 Wrangler 配置（这个项目有 `wrangler.jsonc`，所以部署用 `wrangler`）。
 
-MCP server 的令牌来自 `cf` CLI，大约一小时过期。掉线了跑：
+MCP server 的令牌来自 `cf` CLI，大约一小时过期。**已经挂了一个计划任务，每 30 分钟自动续一次**，
+所以每次启动 Claude Code 拿到的都是有效令牌。
 
 ```bash
-npm run mcp:sync        # 把新令牌写回 MCP 配置，然后重启 Claude Code
+npm run mcp:sync         # 手动续一次（计划任务也会自动跑）
 ```
 
-或者在 Claude Code 里敲 `/mcp` 走 OAuth —— 那种方式 Claude Code 会自己续期，更省事。
+计划任务名：`ClaudeCode-Cloudflare-Token`。不想要了就删掉：
+
+```bash
+schtasks /Delete /TN "ClaudeCode-Cloudflare-Token" /F
+```
+
+> 顺带一提：MCP server 的握手要 `user:read` / `account:read` 这两个 **OAuth scope**，
+> 而 API 令牌（`cfut_…`）不带 OAuth scope，所以只能用 cf CLI 的 OAuth 令牌。
+
+## 绑自己的域名
+
+`workers.dev` 的地址能用，但不如自己的域名好看。绑法（要有一个你自己持有的域名）：
+
+```bash
+node bind-domain.js 你的域名.com
+```
+
+第一次跑会把这个域名加进 Cloudflare，并打印**要改到注册商那边的两个 NS**。
+改完等它激活，再跑一次同一条命令，Worker 就绑上去了：
+
+```
+https://你的域名.com  →  同一个 Worker
+```
+
+脚本会自己判断走到哪一步了：域名没加就加、没激活就告诉你改 NS、激活了就直接绑定。
 
 ## 本地预览
 

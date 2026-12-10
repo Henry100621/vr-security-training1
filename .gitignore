@@ -12,3 +12,6 @@ _v-*.png
 # Cloudflare 部署产物
 dist/
 .wrangler/
+
+# Cloudflare 本地凭据
+.cloudflare-api-token
